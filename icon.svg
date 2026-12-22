@@ -1,0 +1,20 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mxBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e2922"/>
+      <stop offset="48%" stop-color="#090d0a"/>
+      <stop offset="100%" stop-color="#020403"/>
+    </linearGradient>
+    <linearGradient id="mxNote" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="55%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="120" fill="url(#mxBg)" stroke="#22c55e" stroke-opacity="0.45" stroke-width="14"/>
+  <g fill="url(#mxNote)" transform="scale(8)">
+    <path d="M24.2 22.8 Q24.2 20.6 26.3 20.0 L45.9 14.6 Q48.0 14.0 48.0 16.2 L48.0 41.5 L44.2 41.5 L44.2 23.6 L28.0 28.1 L28.0 46.6 L24.2 46.6 Z"/>
+    <ellipse cx="21.0" cy="46.8" rx="7.1" ry="5.2" transform="rotate(-18 21.0 46.8)"/>
+    <ellipse cx="41.0" cy="41.4" rx="7.1" ry="5.2" transform="rotate(-18 41.0 41.4)"/>
+  </g>
+</svg>
