@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#020302" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22mxSqBg_fav%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231e2922%22%2F%3E%3Cstop%20offset%3D%2248%25%22%20stop-color%3D%22%23090d0a%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23020403%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22mxNote_fav%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220.85%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234ade80%22%2F%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%2322c55e%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2316a34a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2261%22%20height%3D%2261%22%20rx%3D%2215%22%20fill%3D%22url%28%23mxSqBg_fav%29%22%20stroke%3D%22%2322c55e%22%20stroke-opacity%3D%220.45%22%20stroke-width%3D%221.8%22%2F%3E%3Cg%20fill%3D%22url%28%23mxNote_fav%29%22%3E%3Cpath%20d%3D%22M24.2%2022.8%20Q24.2%2020.6%2026.3%2020.0%20L45.9%2014.6%20Q48.0%2014.0%2048.0%2016.2%20L48.0%2041.5%20L44.2%2041.5%20L44.2%2023.6%20L28.0%2028.1%20L28.0%2046.6%20L24.2%2046.6%20Z%22%2F%3E%3Cellipse%20cx%3D%2221.0%22%20cy%3D%2246.8%22%20rx%3D%227.1%22%20ry%3D%225.2%22%20transform%3D%22rotate%28-18%2021.0%2046.8%29%22%2F%3E%3Cellipse%20cx%3D%2241.0%22%20cy%3D%2241.4%22%20rx%3D%227.1%22%20ry%3D%225.2%22%20transform%3D%22rotate%28-18%2041.0%2041.4%29%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
@@ -303,7 +303,7 @@
       background: transparent;
       border: none;
       outline: none;
-      font-size: 14px;
+      font-size: 16px;
       color: #fff;
     }
 
@@ -321,6 +321,144 @@
 
     .search-shell:focus-within .search-go-btn,
     .search-shell.has-val .search-go-btn { display: inline-flex; }
+
+    /* YouTube Music Live Search Suggestions Dropdown */
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 540px;
+      min-width: 0;
+    }
+
+    .search-wrap .search-shell {
+      max-width: none;
+      width: 100%;
+    }
+
+    .search-suggest-box {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #0a100c;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+      z-index: 75;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+
+    .search-suggest-box.open { display: block; }
+
+    .suggest-text-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .suggest-text-row:hover { background: rgba(34, 197, 94, 0.12); }
+
+    .suggest-icon {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-sec);
+      flex-shrink: 0;
+    }
+
+    .suggest-icon svg { width: 18px; height: 18px; fill: currentColor; }
+
+    .suggest-label {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggest-fill-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-sec);
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .suggest-fill-btn:hover { background: rgba(34, 197, 94, 0.18); color: var(--accent-bright); }
+
+    .suggest-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 12px;
+    }
+
+    .suggest-song-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .suggest-song-row:hover { background: rgba(34, 197, 94, 0.12); }
+
+    .suggest-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #1a241d;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      font-size: 16px;
+    }
+
+    .suggest-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .suggest-song-meta { flex: 1; min-width: 0; }
+
+    .suggest-song-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggest-song-sub {
+      font-size: 12px;
+      color: var(--text-sec);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggest-status {
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--text-sec);
+    }
 
     .topbar-right {
       display: flex;
@@ -908,10 +1046,13 @@
       transform: translateY(105%);
       transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
       display: grid;
-      grid-template-columns: minmax(280px, 1.15fr) minmax(300px, 0.95fr);
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
       gap: 32px;
       padding: 28px 48px;
       overflow-y: auto;
+      overflow-x: hidden;
+      width: 100%;
+      max-width: 100vw;
     }
 
     .player-drawer.open { transform: translateY(0); }
@@ -921,7 +1062,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 16px;
+      min-width: 0;
+      width: 100%;
     }
 
     .stage-art-box {
@@ -963,6 +1106,8 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
+      min-width: 0;
+      width: 100%;
       max-height: calc(100vh - var(--topbar-h) - var(--player-h) - 56px);
     }
 
@@ -1072,15 +1217,110 @@
     .modal label { font-size: 12px; color: var(--text-sec); display: block; margin-bottom: 6px; }
 
     .modal input[type="text"],
-    .modal input[type="password"] {
+    .modal input[type="password"],
+    .modal select {
       width: 100%;
       background: #040805;
+      color: var(--text);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 10px 12px;
-      font-size: 13px;
+      font-size: 15px;
       outline: none;
     }
+
+    .set-section {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .set-section:first-of-type { border-top: none; padding-top: 0; }
+
+    .set-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-bright);
+    }
+
+    .set-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .set-row-info { flex: 1; min-width: 0; }
+    .set-row-label { font-size: 14px; font-weight: 500; color: #fff; }
+    .set-row-sub { font-size: 12px; color: var(--text-sec); margin-top: 2px; }
+
+    .set-select {
+      width: auto !important;
+      min-width: 132px;
+      padding: 7px 10px !important;
+      font-size: 13px !important;
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #1d2b22;
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #a7c4b2;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .switch input:checked + .switch-slider {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(20px);
+      background: #020302;
+    }
+
+    .danger-pill {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.1);
+      color: #fca5a5;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .danger-pill:hover { background: rgba(248, 113, 113, 0.22); }
 
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
@@ -1094,14 +1334,15 @@
 
     /* Responsive Breakpoints (Tablet & Phone) */
     @media (max-width: 960px) {
-      .topbar { padding: 0 18px; }
-      .page-inner { padding: 14px 18px 24px; }
+      .topbar { padding: 0 14px; }
+      .page-inner { padding: 14px 14px 24px; }
       .player-drawer {
-        grid-template-columns: 1fr;
-        padding: 18px 20px;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 14px;
+        gap: 18px;
       }
-      .stage-art-box { width: min(72vw, 300px); }
-      .drawer-panel { max-height: 48vh; }
+      .stage-art-box { width: min(68vw, 260px); }
+      .drawer-panel { max-height: 46vh; }
     }
 
     @media (max-width: 720px) {
@@ -1159,7 +1400,7 @@
         </button>
         <button class="nav-item" id="navSettingsBtn" type="button">
           <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0-.05.94 7.49 7.49 0 0 0 .05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54a.48.48 0 0 0 .48.41h3.84a.48.48 0 0 0 .48-.41l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/></svg>
-          <span class="nav-label">API Settings</span>
+          <span class="nav-label">Settings</span>
         </button>
       </nav>
 
@@ -1184,19 +1425,22 @@
           <span class="ytm-wordmark" style="font-size:17px;">Music <span class="x-accent">X</span></span>
         </div>
 
-        <form class="search-shell" id="searchForm">
-          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Search songs, artists, or paste YT Music / Spotify URL"
-            autocomplete="off"
-          />
-          <button class="search-go-btn" type="submit">Go</button>
-        </form>
+        <div class="search-wrap" id="searchWrap">
+          <form class="search-shell" id="searchForm">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Search songs, artists, or paste YT Music / Spotify URL"
+              autocomplete="off"
+            />
+            <button class="search-go-btn" type="submit">Go</button>
+          </form>
+          <div class="search-suggest-box" id="searchSuggestBox"></div>
+        </div>
 
         <div class="topbar-right">
-          <button class="icon-circle" id="topSettingsBtn" type="button" title="API &amp; Mirror Settings">
+          <button class="icon-circle" id="topSettingsBtn" type="button" title="Settings">
             <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0-.05.94 7.49 7.49 0 0 0 .05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54a.48.48 0 0 0 .48.41h3.84a.48.48 0 0 0 .48-.41l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/></svg>
           </button>
         </div>
@@ -1374,7 +1618,7 @@
     <div class="drawer-stage">
       <div class="stage-art-box" id="stageArtBox">♪</div>
       <div class="stage-embed-box" id="stageEmbedBox"></div>
-      <div style="text-align:center;max-width:460px;">
+      <div style="text-align:center;width:100%;max-width:460px;padding:0 8px;overflow-wrap:anywhere;">
         <div id="stageTitle" style="font-size:22px;font-weight:700;">Nothing playing</div>
         <div id="stageArtist" style="font-size:14px;color:var(--text-sec);margin-top:4px;">Pick any track from Home</div>
       </div>
@@ -1452,36 +1696,97 @@
     </button>
   </nav>
 
-  <!-- API SETTINGS MODAL -->
+  <!-- SETTINGS MODAL -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
-      <h3 style="font-size:17px;">Music X API &amp; Mirror Settings</h3>
-      <div>
-        <label for="ytApiInput">YouTube Music API Instance (Piped or Invidious URL)</label>
-        <input id="ytApiInput" type="text" placeholder="Auto (live public instances)" />
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:18px;font-weight:700;">Settings</h3>
+        <button class="outline-pill" id="closeSettings" type="button" style="height:30px;padding:0 12px;">Done</button>
       </div>
-      <div>
-        <label for="saavnInput">JioSaavn Public API Mirror URL</label>
-        <input id="saavnInput" type="text" placeholder="https://saavn.sumit.co" />
+
+      <!-- Audio & Quality -->
+      <div class="set-section">
+        <div class="set-title">Audio &amp; Quality</div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">Streaming quality</div>
+            <div class="set-row-sub">Higher bitrate sounds richer; lower saves data</div>
+          </div>
+          <select id="streamQualitySelect" class="set-select">
+            <option value="320kbps">High (320 kbps)</option>
+            <option value="160kbps">Normal (160 kbps)</option>
+            <option value="96kbps">Data Saver (96 kbps)</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">Download quality</div>
+            <div class="set-row-sub">Audio quality when saving songs to device</div>
+          </div>
+          <select id="downloadQualitySelect" class="set-select">
+            <option value="320kbps">High (320 kbps)</option>
+            <option value="160kbps">Normal (160 kbps)</option>
+            <option value="96kbps">Compact (96 kbps)</option>
+          </select>
+        </div>
       </div>
-      <div>
-        <label for="spotifyTokenInput">Optional: Spotify Web API Bearer Token (for Spotify keyword search)</label>
-        <input id="spotifyTokenInput" type="password" placeholder="Optional — Spotify URLs work without a token" />
+
+      <!-- Playback -->
+      <div class="set-section">
+        <div class="set-title">Playback</div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">Auto-play on search</div>
+            <div class="set-row-sub">Start playing the top result right away</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoPlaySearchToggle" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">Sleep timer</div>
+            <div class="set-row-sub" id="sleepTimerStatus">Off</div>
+          </div>
+          <select id="sleepTimerSelect" class="set-select">
+            <option value="0">Off</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="45">45 minutes</option>
+            <option value="60">60 minutes</option>
+          </select>
+        </div>
       </div>
-      <div style="border-top:1px solid var(--border);padding-top:12px;">
-        <label>Library Backup (Likes, Playlists &amp; Recently Played)</label>
+
+      <!-- Downloads & History -->
+      <div class="set-section">
+        <div class="set-title">History &amp; Privacy</div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">Pause watch &amp; play history</div>
+            <div class="set-row-sub">Stop saving newly played songs to Listen Again</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="pauseHistoryToggle" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;">
+          <button class="danger-pill" id="clearSearchHistBtn" type="button">Clear search history</button>
+          <button class="danger-pill" id="clearPlayHistBtn" type="button">Clear play history</button>
+        </div>
+      </div>
+
+      <!-- Transfer & Backup -->
+      <div class="set-section">
+        <div class="set-title">Transfer &amp; Backup</div>
+        <div class="set-row-sub" style="margin-top:-4px;">Export or merge Liked songs, Playlists &amp; History without losing current tracks</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="outline-pill" id="exportBackupBtn" type="button">↓ Export Backup (.json)</button>
           <button class="outline-pill" id="importBackupBtn" type="button">↑ Import Backup</button>
           <input id="importBackupFile" type="file" accept="application/json,.json" style="display:none;" />
         </div>
-      </div>
-      <p style="font-size:12px;color:var(--text-sec);line-height:1.5;">
-        Mirrors load automatically from <code>config.json</code> when hosted on GitHub Pages, or can be overridden above.
-      </p>
-      <div class="modal-actions">
-        <button class="outline-pill" id="closeSettings" type="button">Cancel</button>
-        <button class="white-play-btn" id="saveSettings" type="button">Save</button>
       </div>
     </div>
   </div>
@@ -1507,6 +1812,7 @@
       const STORAGE_RECENT = "music_x_ytm_recent_v1";
       const STORAGE_PLAYLISTS = "music_x_ytm_playlists_v1";
       const STORAGE_SETTINGS = "music_x_ytm_settings_v1";
+      const STORAGE_SEARCH_HIST = "music_x_ytm_search_hist_v1";
 
       let DEFAULT_SAAVN_MIRRORS = [
         "https://saavn.sumit.co",
@@ -1654,15 +1960,25 @@
         plainLyrics: null,
         activeLyricIdx: -1,
         playToken: 0,
-        saavnUrl: (savedSettings.saavnUrl || DEFAULT_SAAVN_MIRRORS[0]).replace(/\/$/, ""),
-        ytApiUrl: (savedSettings.ytApiUrl || "").replace(/\/$/, ""),
-        spotifyToken: savedSettings.spotifyToken || ""
+        searchRunId: 0,
+        suggestRunId: 0,
+        searchHistory: loadJson(STORAGE_SEARCH_HIST, []),
+        saavnUrl: DEFAULT_SAAVN_MIRRORS[0].replace(/\/$/, ""),
+        ytApiUrl: "",
+        spotifyToken: "",
+        streamQuality: savedSettings.streamQuality || "320kbps",
+        downloadQuality: savedSettings.downloadQuality || "320kbps",
+        autoPlaySearch: savedSettings.autoPlaySearch !== false,
+        pauseHistory: Boolean(savedSettings.pauseHistory),
+        sleepTimerEnd: 0
       };
 
       const $ = (id) => document.getElementById(id);
       const topbar = $("topbar");
       const searchForm = $("searchForm");
+      const searchWrap = $("searchWrap");
       const searchInput = $("searchInput");
+      const searchSuggestBox = $("searchSuggestBox");
       const toastBar = $("toastBar");
       const toastText = $("toastText");
       const quickPicksGrid = $("quickPicksGrid");
@@ -1818,7 +2134,8 @@
 
             return rawList
               .map((r) => {
-                const streamUrl = pickMedia(r.downloadUrl, "320kbps");
+                const streamUrl = pickMedia(r.downloadUrl, state.streamQuality);
+                const downloadUrl = pickMedia(r.downloadUrl, state.downloadQuality) || streamUrl;
                 if (!streamUrl) return null;
                 const primary = (r.artists && Array.isArray(r.artists.primary)) ? r.artists.primary : [];
                 const artists = primary.map((a) => decodeHtml(a.name)).filter(Boolean);
@@ -1830,7 +2147,8 @@
                   album: decodeHtml((r.album && r.album.name) || ""),
                   duration: Number(r.duration) || 0,
                   artwork: pickMedia(r.image, "500x500"),
-                  streamUrl
+                  streamUrl,
+                  downloadUrl
                 };
               })
               .filter(Boolean);
@@ -1863,65 +2181,70 @@
         return list;
       }
 
-      async function searchYouTubeMusic(query, limit = 12) {
+      async function searchYouTubeMusic(query, limit = 10) {
         const pipedList = state.ytApiUrl && state.ytApiUrl.includes("piped")
           ? [state.ytApiUrl, ...DEFAULT_PIPED_INSTANCES]
           : DEFAULT_PIPED_INSTANCES;
 
-        for (const base of pipedList) {
-          try {
-            const data = await fetchJson(`${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`, {}, 6000);
-            const items = (data && Array.isArray(data.items)) ? data.items : [];
-            if (!items.length) continue;
-            const parsed = items
-              .slice(0, limit)
-              .map((it) => {
-                const m = String(it.url || "").match(/v=([a-zA-Z0-9_-]{11})/);
-                const id = m ? m[1] : null;
-                if (!id) return null;
-                return {
-                  id,
-                  source: "ytmusic",
-                  title: it.title || "YouTube Music Track",
-                  artists: [it.uploaderName || "YouTube Music"],
-                  album: "YouTube Music",
-                  duration: Number(it.duration) || 0,
-                  artwork: it.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-                  streamUrl: null
-                };
-              })
-              .filter(Boolean);
-            if (parsed.length) return parsed;
-          } catch {}
-        }
+        const pipedAttempts = pipedList.map(async (base) => {
+          const data = await fetchJson(`${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`, {}, 2800);
+          const items = (data && Array.isArray(data.items)) ? data.items : [];
+          const parsed = items
+            .slice(0, limit)
+            .map((it) => {
+              const m = String(it.url || "").match(/v=([a-zA-Z0-9_-]{11})/);
+              const id = m ? m[1] : null;
+              if (!id) return null;
+              return {
+                id,
+                source: "ytmusic",
+                title: it.title || "YouTube Music Track",
+                artists: [it.uploaderName || "YouTube Music"],
+                album: "YouTube Music",
+                duration: Number(it.duration) || 0,
+                artwork: it.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                streamUrl: null
+              };
+            })
+            .filter(Boolean);
+          if (!parsed.length) throw new Error("Empty Piped");
+          return parsed;
+        });
+
+        try {
+          return await Promise.any(pipedAttempts);
+        } catch {}
 
         const invList = await getInvidiousCandidates();
-        for (const base of invList) {
-          try {
-            const items = await fetchJson(
-              `${base}/api/v1/search?q=${encodeURIComponent(query + " song")}&type=video`,
-              {},
-              6000
-            );
-            if (!Array.isArray(items) || !items.length) continue;
-            return items
-              .filter((it) => it && it.videoId)
-              .slice(0, limit)
-              .map((it) => ({
-                id: String(it.videoId),
-                source: "ytmusic",
-                title: it.title || "YouTube Track",
-                artists: [it.author || "YouTube"],
-                album: "YouTube Music",
-                duration: Number(it.lengthSeconds) || 0,
-                artwork:
-                  (Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url) ||
-                  `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
-                streamUrl: null
-              }));
-          } catch {}
+        const invAttempts = invList.slice(0, 3).map(async (base) => {
+          const items = await fetchJson(
+            `${base}/api/v1/search?q=${encodeURIComponent(query + " song")}&type=video`,
+            {},
+            2800
+          );
+          if (!Array.isArray(items) || !items.length) throw new Error("Empty Inv");
+          return items
+            .filter((it) => it && it.videoId)
+            .slice(0, limit)
+            .map((it) => ({
+              id: String(it.videoId),
+              source: "ytmusic",
+              title: it.title || "YouTube Track",
+              artists: [it.author || "YouTube"],
+              album: "YouTube Music",
+              duration: Number(it.lengthSeconds) || 0,
+              artwork:
+                (Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url) ||
+                `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
+              streamUrl: null
+            }));
+        });
+
+        try {
+          return await Promise.any(invAttempts);
+        } catch {
+          return [];
         }
-        return [];
       }
 
       async function resolveYouTubeDirectAudio(videoId) {
@@ -2541,6 +2864,7 @@
       }
 
       function recordRecent(track) {
+        if (state.pauseHistory) return;
         const k = trackKey(track);
         state.recent = [track, ...state.recent.filter((x) => trackKey(x) !== k)].slice(0, 24);
         saveJson(STORAGE_RECENT, state.recent);
@@ -2583,6 +2907,24 @@
           stageActions.appendChild(addBtn);
         }
 
+        if (track.downloadUrl || track.streamUrl) {
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "outline-pill";
+          dlBtn.textContent = "↓ Download";
+          dlBtn.addEventListener("click", () => {
+            const url = track.downloadUrl || track.streamUrl;
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${track.title.replace(/[^a-z0-9 _-]/gi, "") || "music-x-track"}.m4a`;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.click();
+            showToast(`Downloading "${track.title}" (${state.downloadQuality})…`, true);
+          });
+          stageActions.appendChild(dlBtn);
+        }
+
         const likeBtn = document.createElement("button");
         likeBtn.type = "button";
         likeBtn.className = "outline-pill";
@@ -2621,8 +2963,20 @@
             return;
           }
           playPauseBtn.textContent = "…";
-          const directAudio = track.streamUrl || (await resolveYouTubeDirectAudio(track.id));
+          let directAudio = track.streamUrl || (await resolveYouTubeDirectAudio(track.id));
           if (token !== state.playToken) return;
+
+          // Auto-bridge to JioSaavn 320k direct audio so mobile plays immediately without tapping YouTube iframe
+          if (!directAudio) {
+            const cleanTitle = track.title.replace(/\(.*?\)|\[.*?\]/g, "").trim();
+            const artist = (track.artists && track.artists[0] && track.artists[0] !== "YouTube Music") ? track.artists[0] : "";
+            const saavnFallback = await searchSaavn(`${cleanTitle} ${artist}`.trim(), 3);
+            if (token !== state.playToken) return;
+            if (saavnFallback.length && saavnFallback[0].streamUrl) {
+              directAudio = saavnFallback[0].streamUrl;
+            }
+          }
+
           if (directAudio) {
             track.streamUrl = directAudio;
             clearStageEmbed();
@@ -2916,26 +3270,46 @@
 
         const f = state.sourceFilter;
         if (f === "spotify" && !state.spotifyToken) {
-          searchResultsList.innerHTML = `<div class="empty-box">Paste any <strong>Spotify URL</strong> into the search box above to play immediately, or add a Spotify token in <strong>API Settings</strong> for keyword search.</div>`;
+          searchResultsList.innerHTML = `<div class="empty-box">Paste any <strong>Spotify URL</strong> into the search box above to play immediately, or switch to <strong>All Sources</strong> for keyword search.</div>`;
           return;
         }
 
-        const tasks = [];
-        if (f === "all" || f === "saavn") tasks.push(searchSaavn(q, 14));
-        if (f === "all" || f === "ytmusic") tasks.push(searchYouTubeMusic(q, 12));
-        if (f === "spotify" && state.spotifyToken) tasks.push(searchSpotifyApi(q));
-        if (f === "radio") tasks.push(searchRadio(q));
+        const searchRunId = ++state.searchRunId;
+        state.searchResults = [];
+        let autoPlayed = false;
 
-        const groups = await Promise.all(tasks);
-        const merged = [];
-        const maxLen = Math.max(0, ...groups.map((g) => g.length));
-        for (let i = 0; i < maxLen; i++) {
-          for (const g of groups) {
-            if (i < g.length) merged.push(g[i]);
+        function mergeAndRender(newTracks) {
+          if (searchRunId !== state.searchRunId || !newTracks.length) return;
+          const seen = new Set(state.searchResults.map(trackKey));
+          const fresh = newTracks.filter((t) => !seen.has(trackKey(t)));
+          if (!fresh.length) return;
+          state.searchResults = [...state.searchResults, ...fresh];
+          renderSearchView();
+          // Automatically start playing the top result if enabled in Settings
+          if (!autoPlayed && state.autoPlaySearch) {
+            autoPlayed = true;
+            playFromList(state.searchResults[0], state.searchResults);
           }
         }
-        state.searchResults = merged;
-        renderSearchView();
+
+        const pending = [];
+        if (f === "all" || f === "saavn") {
+          pending.push(searchSaavn(q, 12).then(mergeAndRender));
+        }
+        if (f === "all" || f === "ytmusic") {
+          pending.push(searchYouTubeMusic(q, 10).then(mergeAndRender));
+        }
+        if (f === "spotify" && state.spotifyToken) {
+          pending.push(searchSpotifyApi(q).then(mergeAndRender));
+        }
+        if (f === "radio") {
+          pending.push(searchRadio(q).then(mergeAndRender));
+        }
+
+        await Promise.allSettled(pending);
+        if (searchRunId === state.searchRunId && !state.searchResults.length) {
+          renderSearchView();
+        }
       }
 
       // ---------- Events ----------
@@ -2971,12 +3345,180 @@
         btn.addEventListener("click", () => switchView(btn.dataset.view));
       });
 
+      let suggestTimer = null;
+
+      function saveSearchHistory(q) {
+        const clean = q.trim();
+        if (!clean || parseExternalUrl(clean)) return;
+        state.searchHistory = [clean, ...state.searchHistory.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+        saveJson(STORAGE_SEARCH_HIST, state.searchHistory);
+      }
+
+      function closeSuggestions() {
+        searchSuggestBox.classList.remove("open");
+      }
+
+      function renderSuggestionTextRow(text, isHistory) {
+        const row = document.createElement("div");
+        row.className = "suggest-text-row";
+
+        const icon = document.createElement("span");
+        icon.className = "suggest-icon";
+        icon.innerHTML = isHistory
+          ? '<svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>'
+          : '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+
+        const lbl = document.createElement("span");
+        lbl.className = "suggest-label";
+        lbl.textContent = text;
+
+        const fillBtn = document.createElement("button");
+        fillBtn.type = "button";
+        fillBtn.className = "suggest-fill-btn";
+        fillBtn.textContent = "↖";
+        fillBtn.title = "Fill search";
+        fillBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          searchInput.value = text;
+          searchForm.classList.add("has-val");
+          searchInput.focus();
+          triggerLiveSuggestions(text);
+        });
+
+        row.appendChild(icon);
+        row.appendChild(lbl);
+        row.appendChild(fillBtn);
+        row.addEventListener("click", () => {
+          searchInput.value = text;
+          searchForm.classList.add("has-val");
+          closeSuggestions();
+          searchInput.blur();
+          try { audio.load(); } catch {}
+          saveSearchHistory(text);
+          handleSearchOrUrl(text);
+        });
+        return row;
+      }
+
+      function renderSuggestionSongRow(track, allSongs) {
+        const row = document.createElement("div");
+        row.className = "suggest-song-row";
+
+        const thumb = document.createElement("div");
+        thumb.className = "suggest-thumb";
+        setImgInto(thumb, track.artwork);
+
+        const meta = document.createElement("div");
+        meta.className = "suggest-song-meta";
+        const ti = document.createElement("div");
+        ti.className = "suggest-song-title";
+        ti.textContent = track.title;
+        const sub = document.createElement("div");
+        sub.className = "suggest-song-sub";
+        sub.textContent = `Song · ${track.artists.join(", ")}${track.album ? " · " + track.album : ""}`;
+
+        meta.appendChild(ti);
+        meta.appendChild(sub);
+        row.appendChild(thumb);
+        row.appendChild(meta);
+
+        row.addEventListener("click", () => {
+          closeSuggestions();
+          searchInput.blur();
+          try { audio.load(); } catch {}
+          saveSearchHistory(track.title);
+          playFromList(track, allSongs);
+        });
+        return row;
+      }
+
+      function renderHistorySuggestions() {
+        if (!state.searchHistory.length) {
+          closeSuggestions();
+          return;
+        }
+        searchSuggestBox.innerHTML = "";
+        state.searchHistory.forEach((h) => {
+          searchSuggestBox.appendChild(renderSuggestionTextRow(h, true));
+        });
+        searchSuggestBox.classList.add("open");
+      }
+
+      async function triggerLiveSuggestions(rawQuery) {
+        const q = rawQuery.trim();
+        if (!q) {
+          renderHistorySuggestions();
+          return;
+        }
+        if (q.length < 2 || parseExternalUrl(q)) {
+          closeSuggestions();
+          return;
+        }
+
+        const runId = ++state.suggestRunId;
+        const songs = await searchSaavn(q, 6);
+        if (runId !== state.suggestRunId) return;
+
+        searchSuggestBox.innerHTML = "";
+
+        // Build YouTube Music-style text query suggestions + rich song cards
+        const textSuggestions = [q];
+        for (const s of songs) {
+          const clean = s.title.replace(/\(.*?\)|\[.*?\]/g, "").trim();
+          if (clean && !textSuggestions.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+            textSuggestions.push(clean);
+          }
+          if (textSuggestions.length >= 4) break;
+        }
+
+        textSuggestions.forEach((t) => {
+          searchSuggestBox.appendChild(renderSuggestionTextRow(t, false));
+        });
+
+        if (songs.length) {
+          const div = document.createElement("div");
+          div.className = "suggest-divider";
+          searchSuggestBox.appendChild(div);
+
+          songs.slice(0, 4).forEach((s) => {
+            searchSuggestBox.appendChild(renderSuggestionSongRow(s, songs));
+          });
+        }
+
+        searchSuggestBox.classList.add("open");
+      }
+
+      searchInput.addEventListener("focus", () => {
+        if (!searchInput.value.trim()) renderHistorySuggestions();
+        else if (searchSuggestBox.children.length) searchSuggestBox.classList.add("open");
+      });
+
       searchInput.addEventListener("input", () => {
-        searchForm.classList.toggle("has-val", searchInput.value.trim().length > 0);
+        const val = searchInput.value;
+        searchForm.classList.toggle("has-val", val.trim().length > 0);
+        if (suggestTimer) clearTimeout(suggestTimer);
+        if (!val.trim()) {
+          renderHistorySuggestions();
+          return;
+        }
+        suggestTimer = setTimeout(() => triggerLiveSuggestions(val), 220);
+      });
+
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeSuggestions();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!searchWrap.contains(e.target)) closeSuggestions();
       });
 
       searchForm.addEventListener("submit", (e) => {
         e.preventDefault();
+        closeSuggestions();
+        searchInput.blur();
+        saveSearchHistory(searchInput.value);
+        // Unlock audio element synchronously on iOS/mobile tap so auto-play after search works
+        try { audio.load(); } catch {}
         handleSearchOrUrl(searchInput.value);
       });
 
@@ -3108,29 +3650,105 @@
       window.addEventListener("resize", syncMobileControls);
       syncMobileControls();
 
-      // Settings modal
+      // Settings modal (Quality, Playback, Sleep Timer, History, Backup)
+      let sleepTimerId = null;
+
+      function persistUserSettings() {
+        saveJson(STORAGE_SETTINGS, {
+          streamQuality: state.streamQuality,
+          downloadQuality: state.downloadQuality,
+          autoPlaySearch: state.autoPlaySearch,
+          pauseHistory: state.pauseHistory
+        });
+      }
+
+      function updateSleepTimerLabel() {
+        if (!state.sleepTimerEnd || state.sleepTimerEnd <= Date.now()) {
+          $("sleepTimerStatus").textContent = "Off";
+          return;
+        }
+        const minsLeft = Math.max(1, Math.ceil((state.sleepTimerEnd - Date.now()) / 60000));
+        $("sleepTimerStatus").textContent = `Stops in ~${minsLeft} min`;
+      }
+
       function openSettingsModal() {
-        $("saavnInput").value = state.saavnUrl;
-        $("ytApiInput").value = state.ytApiUrl;
-        $("spotifyTokenInput").value = state.spotifyToken;
+        $("streamQualitySelect").value = state.streamQuality;
+        $("downloadQualitySelect").value = state.downloadQuality;
+        $("autoPlaySearchToggle").checked = state.autoPlaySearch;
+        $("pauseHistoryToggle").checked = state.pauseHistory;
+        updateSleepTimerLabel();
         settingsModal.classList.add("open");
       }
+
       ["navSettingsBtn", "topSettingsBtn", "mobSettingsBtn"].forEach((id) => {
         $(id).addEventListener("click", openSettingsModal);
       });
       $("closeSettings").addEventListener("click", () => settingsModal.classList.remove("open"));
-      $("saveSettings").addEventListener("click", () => {
-        const s = $("saavnInput").value.trim().replace(/\/$/, "");
-        if (s) state.saavnUrl = s;
-        state.ytApiUrl = $("ytApiInput").value.trim().replace(/\/$/, "");
-        state.spotifyToken = $("spotifyTokenInput").value.trim();
-        saveJson(STORAGE_SETTINGS, {
-          saavnUrl: state.saavnUrl,
-          ytApiUrl: state.ytApiUrl,
-          spotifyToken: state.spotifyToken
-        });
-        settingsModal.classList.remove("open");
-        showToast("Settings saved.", true);
+      settingsModal.addEventListener("click", (e) => {
+        if (e.target === settingsModal) settingsModal.classList.remove("open");
+      });
+
+      $("streamQualitySelect").addEventListener("change", (e) => {
+        state.streamQuality = e.target.value;
+        persistUserSettings();
+        showToast(`Streaming quality set to ${state.streamQuality}.`, true);
+      });
+
+      $("downloadQualitySelect").addEventListener("change", (e) => {
+        state.downloadQuality = e.target.value;
+        persistUserSettings();
+        showToast(`Download quality set to ${state.downloadQuality}.`, true);
+      });
+
+      $("autoPlaySearchToggle").addEventListener("change", (e) => {
+        state.autoPlaySearch = e.target.checked;
+        persistUserSettings();
+      });
+
+      $("pauseHistoryToggle").addEventListener("change", (e) => {
+        state.pauseHistory = e.target.checked;
+        persistUserSettings();
+        showToast(state.pauseHistory ? "Play history paused." : "Play history resumed.", true);
+      });
+
+      $("sleepTimerSelect").addEventListener("change", (e) => {
+        const mins = Number(e.target.value);
+        if (sleepTimerId) {
+          clearTimeout(sleepTimerId);
+          sleepTimerId = null;
+        }
+        if (!mins) {
+          state.sleepTimerEnd = 0;
+          updateSleepTimerLabel();
+          showToast("Sleep timer turned off.", true);
+          return;
+        }
+        state.sleepTimerEnd = Date.now() + mins * 60000;
+        updateSleepTimerLabel();
+        sleepTimerId = setTimeout(() => {
+          stopAllPlayback();
+          setPlayIcon(false);
+          state.sleepTimerEnd = 0;
+          $("sleepTimerSelect").value = "0";
+          updateSleepTimerLabel();
+          showToast("Sleep timer ended — playback paused.", true);
+        }, mins * 60000);
+        showToast(`Sleep timer set for ${mins} minutes.`, true);
+      });
+
+      $("clearSearchHistBtn").addEventListener("click", () => {
+        state.searchHistory = [];
+        saveJson(STORAGE_SEARCH_HIST, []);
+        closeSuggestions();
+        showToast("Search history cleared.", true);
+      });
+
+      $("clearPlayHistBtn").addEventListener("click", () => {
+        state.recent = [];
+        saveJson(STORAGE_RECENT, []);
+        renderListenAgain();
+        if (state.view === "library") renderLibrary();
+        showToast("Play history cleared.", true);
       });
 
       // New Playlist modal
@@ -3170,28 +3788,61 @@
       });
 
       $("importBackupBtn").addEventListener("click", () => $("importBackupFile").click());
+      function mergeTrackLists(existing, incoming, maxItems = 0) {
+        const seen = new Set();
+        const merged = [];
+        for (const t of [...existing, ...incoming]) {
+          if (!t || !t.id || !t.source) continue;
+          const k = trackKey(t);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          merged.push(t);
+          if (maxItems > 0 && merged.length >= maxItems) break;
+        }
+        return merged;
+      }
+
       $("importBackupFile").addEventListener("change", async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
           const parsed = JSON.parse(await file.text());
           if (Array.isArray(parsed.likes)) {
-            state.likes = parsed.likes;
+            state.likes = mergeTrackLists(state.likes, parsed.likes);
             saveJson(STORAGE_LIKES, state.likes);
           }
           if (Array.isArray(parsed.recent)) {
-            state.recent = parsed.recent;
+            state.recent = mergeTrackLists(state.recent, parsed.recent, 24);
             saveJson(STORAGE_RECENT, state.recent);
           }
           if (Array.isArray(parsed.playlists)) {
-            state.playlists = parsed.playlists;
+            const byName = new Map(
+              state.playlists.map((pl) => [String(pl.name || "").trim().toLowerCase(), pl])
+            );
+            for (const incPl of parsed.playlists) {
+              if (!incPl || !incPl.name) continue;
+              const incTracks = Array.isArray(incPl.tracks) ? incPl.tracks : [];
+              const key = String(incPl.name).trim().toLowerCase();
+              const existingPl = byName.get(key);
+              if (existingPl) {
+                existingPl.tracks = mergeTrackLists(existingPl.tracks || [], incTracks);
+              } else {
+                const newPl = {
+                  id: Date.now() + Math.floor(Math.random() * 10000),
+                  name: String(incPl.name).trim(),
+                  tracks: mergeTrackLists([], incTracks)
+                };
+                state.playlists.push(newPl);
+                byName.set(key, newPl);
+              }
+            }
             saveJson(STORAGE_PLAYLISTS, state.playlists);
           }
           renderSidebarPlaylists();
           renderListenAgain();
           refreshVisibleLists();
           settingsModal.classList.remove("open");
-          showToast("Library restored from backup.", true);
+          showToast("Library merged from backup.", true);
         } catch {
           showToast("Invalid backup JSON file.");
         } finally {
