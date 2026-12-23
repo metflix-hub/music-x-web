@@ -2298,8 +2298,12 @@
       let isUnlockingAudio = false;
       let unlockSeq = 0;
       let isAttemptingDirectAudio = false;
+      let isLoadingTrack = false;
       let isSeeking = false;
       let toastAutoTimer = null;
+      let pauseVerifyTimer = null;
+      let ytSessionToken = 0;
+      let lastPlayBtnState = ""; // "playing" | "paused" | "loading" 
 
       function unlockAudioForMobile() {
         if (audioGestureUnlocked) return;
@@ -3454,13 +3458,20 @@
       }
 
       function clearStageEmbed(destroyPlayer = false) {
+        ytSessionToken = 0;
         stageEmbedBox.classList.remove("show");
         stageArtBox.style.display = "flex";
         if (ytPollTimer) { clearInterval(ytPollTimer); ytPollTimer = null; }
+        if (ytPlayer && typeof ytPlayer.stopVideo === "function") {
+          try { ytPlayer.stopVideo(); } catch {}
+        }
         if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
           try { ytPlayer.pauseVideo(); } catch {}
         }
         if (destroyPlayer) {
+          if (ytPlayer && typeof ytPlayer.destroy === "function") {
+            try { ytPlayer.destroy(); } catch {}
+          }
           stageEmbedBox.className = "stage-embed-box";
           stageEmbedBox.style.height = "";
           stageEmbedBox.innerHTML = "";
@@ -3563,8 +3574,11 @@
 
       async function mountYouTubeEmbed(track, token = state.playToken) {
         if (token !== state.playToken) return;
+        isLoadingTrack = false;
+        ytSessionToken = token;
         state.playbackMode = "yt-embed";
         npOutputText.textContent = "YouTube Player";
+        setBufferingUI();
         updateProgressUI(0, track.duration || 0);
         openDrawer(true);
         stageArtBox.style.display = "none";
@@ -3590,7 +3604,7 @@
 
         if (ytPlayer && typeof ytPlayer.loadVideoById === "function" && !track.isPlaylist && $("ytEmbedTarget")) {
           try {
-            ytPlayer.loadVideoById(track.id);
+            ytPlayer.loadVideoById({ videoId: track.id, startSeconds: 0 });
           } catch {}
         } else {
           stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
@@ -3604,7 +3618,7 @@
             playerVars,
             events: {
               onReady: (ev) => {
-                if (state.playbackMode !== "yt-embed") return;
+                if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) return;
                 try {
                   if (ev.target.getPlayerState && ev.target.getPlayerState() !== window.YT.PlayerState.PLAYING) {
                     ev.target.playVideo();
@@ -3612,7 +3626,7 @@
                 } catch {}
               },
               onStateChange: (ev) => {
-                if (state.playbackMode !== "yt-embed") return;
+                if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) return;
                 if (ev.data === window.YT.PlayerState.PLAYING) {
                   setPlayIcon(true);
                   hideToast();
@@ -3625,7 +3639,7 @@
                 }
               },
               onError: () => {
-                if (state.playbackMode !== "yt-embed") return;
+                if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) return;
                 showToast('This YouTube track blocks embedded playback — try another version.');
                 setPlayIcon(false);
               }
@@ -3635,9 +3649,15 @@
 
         if (ytPollTimer) clearInterval(ytPollTimer);
         ytPollTimer = setInterval(() => {
-          if (state.playbackMode !== "yt-embed" || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function" || typeof ytPlayer.getPlayerState !== "function") return;
+          if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken || !ytPlayer || typeof ytPlayer.getCurrentTime !== "function" || typeof ytPlayer.getPlayerState !== "function") return;
           const st = ytPlayer.getPlayerState();
-          if (st !== window.YT.PlayerState.PLAYING && st !== window.YT.PlayerState.PAUSED) return;
+          if (st === window.YT.PlayerState.PLAYING) {
+            setPlayIcon(true);
+          } else if (st === window.YT.PlayerState.PAUSED) {
+            setPlayIcon(false);
+          } else {
+            return;
+          }
           const active = currentTrack();
           const cur = ytPlayer.getCurrentTime() || 0;
           const dur = ytPlayer.getDuration() || (active && active.duration) || 0;
@@ -3754,18 +3774,30 @@
       }
 
       function setPlayIcon(playing) {
-        const sym = playing ? "❚❚" : "▶";
-        playPauseBtn.textContent = sym;
-        mobilePlayBtn.textContent = sym;
-        npPlayBtn.textContent = sym;
-        npPlayBtn.classList.remove("loading");
+        if (pauseVerifyTimer) { clearTimeout(pauseVerifyTimer); pauseVerifyTimer = null; }
+        const nextState = playing ? "playing" : "paused";
+        if (lastPlayBtnState !== nextState) {
+          lastPlayBtnState = nextState;
+          const sym = playing ? "❚❚" : "▶";
+          playPauseBtn.textContent = sym;
+          mobilePlayBtn.textContent = sym;
+          npPlayBtn.textContent = sym;
+          npPlayBtn.classList.remove("loading");
+        }
+        if ("mediaSession" in navigator) {
+          try { navigator.mediaSession.playbackState = playing ? "playing" : "paused"; } catch {}
+        }
       }
 
       function setBufferingUI() {
-        playPauseBtn.textContent = "…";
-        mobilePlayBtn.textContent = "…";
-        npPlayBtn.textContent = "…";
-        npPlayBtn.classList.add("loading");
+        if (pauseVerifyTimer) { clearTimeout(pauseVerifyTimer); pauseVerifyTimer = null; }
+        if (lastPlayBtnState !== "loading") {
+          lastPlayBtnState = "loading";
+          playPauseBtn.textContent = "…";
+          mobilePlayBtn.textContent = "…";
+          npPlayBtn.textContent = "…";
+          npPlayBtn.classList.add("loading");
+        }
       }
 
       function renderStageActions(track) {
@@ -3820,8 +3852,12 @@
           if (token !== state.playToken) {
             return false;
           }
+          // Destroy any hidden YouTube iframe so iOS Safari has only ONE active audio session
+          if (ytPlayer) clearStageEmbed(true);
+          isLoadingTrack = false;
           smoothFadeInAudio();
           audioGestureUnlocked = true;
+          setPlayIcon(true);
           return true;
         } catch {
           if (token === state.playToken) {
@@ -3844,7 +3880,8 @@
         const track = state.queue[idx];
         const token = ++state.playToken;
 
-        // Immediately hide any previous YouTube/Spotify embed & animate artwork smoothly (eliminates stale-video flicker!)
+        // Lock loading state BEFORE pausing previous audio so queued async pause/timeupdate events from the old song are ignored
+        isLoadingTrack = true;
         stopAllPlayback();
         clearStageEmbed(false);
         hideToast();
@@ -3864,6 +3901,7 @@
         requestAnimationFrame(() => setTimeout(() => stageArtBox.classList.remove("switching"), 90));
 
         if (track.source === "spotify") {
+          isLoadingTrack = false;
           mountSpotifyEmbed(track);
           loadLyricsAndRelated(track, token);
           return;
@@ -3952,6 +3990,7 @@
         if (ok) {
           npOutputText.textContent = track.isLive ? "Live Radio" : `${state.streamQuality.replace("kbps", "k")} Direct Audio`;
         } else {
+          isLoadingTrack = false;
           showToast(`Could not play "${track.title}". Try another song.`);
           setPlayIcon(false);
         }
@@ -3987,8 +4026,12 @@
             album: track.album || "Music X",
             artwork: track.artwork ? [{ src: track.artwork }] : []
           });
-          navigator.mediaSession.setActionHandler("play", () => audio.play().catch(() => {}));
-          navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+          navigator.mediaSession.setActionHandler("play", () => {
+            if (state.playbackMode === "audio") audio.play().then(() => setPlayIcon(true)).catch(() => {});
+          });
+          navigator.mediaSession.setActionHandler("pause", () => {
+            if (state.playbackMode === "audio") { audio.pause(); setPlayIcon(false); }
+          });
           navigator.mediaSession.setActionHandler("previoustrack", playPrev);
           navigator.mediaSession.setActionHandler("nexttrack", playNext);
         } catch {}
@@ -4333,29 +4376,45 @@
       // ---------- Events ----------
 
       audio.addEventListener("waiting", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        if (isUnlockingAudio || isLoadingTrack || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         setBufferingUI();
       });
+      audio.addEventListener("play", () => {
+        if (isUnlockingAudio || isLoadingTrack || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        setPlayIcon(true);
+      });
       audio.addEventListener("playing", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        isLoadingTrack = false;
         setPlayIcon(true);
       });
       audio.addEventListener("pause", () => {
-        if (isUnlockingAudio || isAttemptingDirectAudio || audio.src === SILENT_WAV) return;
-        setPlayIcon(false);
+        if (isUnlockingAudio || isLoadingTrack || isAttemptingDirectAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        // Verify audio is genuinely paused (guards against transient iOS Safari pause/resume hiccups)
+        if (pauseVerifyTimer) clearTimeout(pauseVerifyTimer);
+        pauseVerifyTimer = setTimeout(() => {
+          pauseVerifyTimer = null;
+          if (state.playbackMode === "audio" && !isLoadingTrack && !isAttemptingDirectAudio && audio.paused) {
+            setPlayIcon(false);
+          }
+        }, 90);
       });
       audio.addEventListener("ended", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        if (isUnlockingAudio || isLoadingTrack || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         playNext();
       });
       audio.addEventListener("timeupdate", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        if (isUnlockingAudio || isLoadingTrack || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        // Self-heal Play/Pause icon on iOS Safari if playback is actively progressing
+        if (!audio.paused && !audio.ended && audio.readyState >= 2) {
+          setPlayIcon(true);
+        }
         const dur = Number.isFinite(audio.duration) ? audio.duration : (currentTrack()?.duration || 0);
         updateProgressUI(audio.currentTime, dur);
       });
       audio.addEventListener("error", () => {
         // Ignore errors while playAtIndex() is already trying candidates — prevents double mountYouTubeEmbed!
-        if (isUnlockingAudio || isAttemptingDirectAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        if (isUnlockingAudio || isLoadingTrack || isAttemptingDirectAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         const t = currentTrack();
         if (t && t.source === "ytmusic") {
           ytStreamCache.delete(t.id);
@@ -4642,9 +4701,15 @@
           if (state.homeQuickPicks.length) playFromList(state.homeQuickPicks[0], state.homeQuickPicks);
           return;
         }
+        if (isLoadingTrack) return;
         if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
-          if (ytPlayer.getPlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
-          else ytPlayer.playVideo();
+          if (ytPlayer.getPlayerState() === window.YT.PlayerState.PLAYING) {
+            ytPlayer.pauseVideo();
+            setPlayIcon(false);
+          } else {
+            ytPlayer.playVideo();
+            setPlayIcon(true);
+          }
           return;
         }
         if (state.playbackMode === "spotify-embed") {
@@ -4652,8 +4717,12 @@
           showToast('Use Play inside the Spotify player, or tap "Stream Full 320k Free".', true);
           return;
         }
-        if (audio.paused) audio.play().catch(() => {});
-        else audio.pause();
+        if (audio.paused) {
+          audio.play().then(() => setPlayIcon(true)).catch(() => setPlayIcon(false));
+        } else {
+          audio.pause();
+          setPlayIcon(false);
+        }
       }
 
       playPauseBtn.addEventListener("click", togglePlayPause);
