@@ -4322,6 +4322,8 @@
         renderListenAgain();
       }
 
+      let lastAndroidNotifSig = "";
+
       function syncAndroidNotification(playingOverride) {
         if (!window.MusicXAndroid || typeof window.MusicXAndroid.updateNowPlaying !== "function") return;
         const t = currentTrack();
@@ -4329,13 +4331,19 @@
         const isPlayingNow = typeof playingOverride === "boolean"
           ? playingOverride
           : (lastPlayBtnState === "playing");
+        const bridgeVer = typeof window.MusicXAndroid.getBridgeVersion === "function"
+          ? (Number(window.MusicXAndroid.getBridgeVersion()) || 1)
+          : 1;
+        // v1 APK's MusicXService called AudioManager.requestAudioFocus() when playing=true, stealing focus from WebView <audio>
+        const safePlayingFlag = bridgeVer >= 2 ? isPlayingNow : false;
+        const artUrl = upgradeArtworkUrl(t.artwork, t.source === "ytmusic" ? t.id : "") || "";
+        const title = t.title || "Music X";
+        const artist = (t.artists || []).join(", ");
+        const sig = `${trackKey(t)}|${artUrl}|${safePlayingFlag}`;
+        if (sig === lastAndroidNotifSig) return;
+        lastAndroidNotifSig = sig;
         try {
-          window.MusicXAndroid.updateNowPlaying(
-            t.title || "Music X",
-            (t.artists || []).join(", "),
-            upgradeArtworkUrl(t.artwork, t.source === "ytmusic" ? t.id : "") || "",
-            isPlayingNow
-          );
+          window.MusicXAndroid.updateNowPlaying(title, artist, artUrl, safePlayingFlag);
         } catch {}
       }
 
@@ -5312,7 +5320,13 @@
           return;
         }
         if (audio.paused) {
-          audio.play().then(() => setPlayIcon(true)).catch(() => setPlayIcon(false));
+          if (!audio.src || audio.src === SILENT_WAV) {
+            playAtIndex(state.currentIndex);
+            return;
+          }
+          audio.play().then(() => setPlayIcon(true)).catch(() => {
+            playAtIndex(state.currentIndex);
+          });
         } else {
           audio.pause();
           setPlayIcon(false);
