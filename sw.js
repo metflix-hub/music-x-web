@@ -1,4 +1,4 @@
-const CACHE_NAME = "music-x-shell-v1";
+const CACHE_NAME = "music-x-shell-v2";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -20,8 +20,19 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.endsWith("config.json")) return;
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
+    return;
+  }
+  if (
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.origin !== self.location.origin ||
+    url.pathname.endsWith("config.json")
+  ) {
+    return;
+  }
 
   event.respondWith(
     fetch(req)
