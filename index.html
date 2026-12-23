@@ -1037,106 +1037,355 @@
 
     .toggle-active { color: var(--accent-bright) !important; }
 
-    /* YOUTUBE MUSIC FULL-SCREEN PLAYER OVERLAY (Now Playing + Up Next / Lyrics / Related) */
+    /* FULL-SCREEN SPOTIFY-STYLE NOW PLAYING OVERLAY */
     .player-drawer {
+      --np-top: #1a472a;
+      --np-mid: #0c2114;
+      --np-card: rgba(20, 68, 36, 0.72);
       position: fixed;
-      inset: var(--topbar-h) 0 var(--player-h) 0;
-      background: radial-gradient(ellipse 80% 60% at 25% 15%, rgba(22, 163, 74, 0.18), transparent 65%), #020302;
-      z-index: 45;
+      inset: 0;
+      background: linear-gradient(180deg, var(--np-top) 0%, var(--np-mid) 52%, #050a07 100%);
+      z-index: 70;
       transform: translateY(105%);
-      transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-      display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
-      gap: 32px;
-      padding: 28px 48px;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.6s ease;
+      display: flex;
+      flex-direction: column;
       overflow-y: auto;
       overflow-x: hidden;
       width: 100%;
       max-width: 100vw;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
     }
 
     .player-drawer.open { transform: translateY(0); }
+
+    .np-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px 6px;
+      flex-shrink: 0;
+    }
+
+    .np-header-meta {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .np-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .np-context {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .np-layout {
+      flex: 1;
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 28px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 36px;
+      align-items: start;
+    }
 
     .drawer-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 16px;
-      min-width: 0;
       width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      gap: 14px;
+      min-width: 0;
     }
 
     .stage-art-box {
       width: min(100%, 420px);
       aspect-ratio: 1 / 1;
-      border-radius: 10px;
+      border-radius: 14px;
       overflow: hidden;
-      background: #141418;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      background: rgba(0, 0, 0, 0.35);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 64px;
       color: var(--text-dim);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
     }
 
-    .stage-art-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stage-art-box.switching {
+      transform: scale(0.95);
+      opacity: 0.55;
+    }
+
+    .stage-art-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
 
     .stage-embed-box {
       display: none;
-      width: min(100%, 560px);
-      border-radius: 12px;
+      width: min(100%, 500px);
+      border-radius: 14px;
       overflow: hidden;
       background: #000;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
     }
 
     .stage-embed-box.show { display: block; }
     .stage-embed-box.yt-ratio { aspect-ratio: 16 / 9; }
     .stage-embed-box iframe { width: 100%; height: 100%; border: 0; display: block; }
 
-    .stage-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
+    /* Live single-line floating lyric above title (matching Spotify Now Playing) */
+    .np-live-lyric {
+      width: 100%;
+      min-height: 22px;
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 6px;
+      transition: opacity 0.2s ease;
+      cursor: pointer;
     }
 
+    .np-live-lyric:empty { min-height: 6px; }
+
+    .np-track-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .np-track-info { flex: 1; min-width: 0; text-align: left; }
+
+    .np-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .np-artist {
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.74);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .np-plus-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      color: #ffffff;
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .np-plus-btn:hover { transform: scale(1.06); }
+    .np-plus-btn.liked {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #020302;
+    }
+
+    /* Full-width Spotify-style seek bar */
+    .np-seek-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .np-seek-wrap input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.24);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .np-seek-wrap input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    .np-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.7);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Big Centered Transport Controls */
+    .np-controls {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .np-ctrl-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.88);
+      transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .np-ctrl-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .np-ctrl-btn svg { width: 24px; height: 24px; fill: currentColor; }
+    .np-ctrl-btn.big-skip svg { width: 32px; height: 32px; }
+
+    .np-play-circle {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #050a07;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    .np-play-circle:active { transform: scale(0.94); }
+    .np-play-circle.loading { opacity: 0.82; animation: npPulse 0.9s infinite ease-in-out; }
+    @keyframes npPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(0.94); }
+    }
+
+    /* Bottom Utility Bar (Device/Quality badge + Share + Download + Queue) */
+    .np-util-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .np-device-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-bright);
+    }
+
+    .np-util-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stage-actions {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 8px;
+    }
+
+    /* Lyrics Preview / Up Next Panel (Spotify green card style on mobile/portrait, side panel on wide screens) */
     .drawer-panel {
       display: flex;
       flex-direction: column;
       min-height: 0;
       min-width: 0;
       width: 100%;
-      max-height: calc(100vh - var(--topbar-h) - var(--player-h) - 56px);
+      background: var(--np-card);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+      max-height: calc(100vh - 110px);
     }
 
     .drawer-tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.18);
     }
 
     .drawer-tab {
-      padding: 14px 8px;
-      font-size: 13px;
+      padding: 13px 8px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.06em;
-      color: var(--text-sec);
+      color: rgba(255, 255, 255, 0.68);
       border-bottom: 2px solid transparent;
       text-transform: uppercase;
     }
 
     .drawer-tab.active {
-      color: var(--accent-bright);
-      border-bottom-color: var(--accent);
+      color: #ffffff;
+      border-bottom-color: var(--accent-bright);
     }
 
     .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 14px 4px;
+      padding: 14px 12px;
+      min-height: 220px;
     }
 
     .lyric-line {
@@ -1336,13 +1585,13 @@
     @media (max-width: 960px) {
       .topbar { padding: 0 14px; }
       .page-inner { padding: 14px 14px 24px; }
-      .player-drawer {
+      .np-layout {
         grid-template-columns: minmax(0, 1fr);
-        padding: 16px 14px;
-        gap: 18px;
+        padding: 10px 20px 28px;
+        gap: 20px;
       }
-      .stage-art-box { width: min(68vw, 260px); }
-      .drawer-panel { max-height: 46vh; }
+      .stage-art-box { width: min(82vw, 390px); }
+      .drawer-panel { max-height: 420px; }
     }
 
     @media (max-width: 720px) {
@@ -1359,7 +1608,9 @@
       .bar-left { display: none; }
       .bar-center { justify-content: flex-start; }
       .vol-slider, #shuffleBtn, #repeatBtn { display: none; }
-      .player-drawer { inset: 0 0 120px 0; }
+      .np-layout { padding: 6px 18px 28px; }
+      .stage-art-box { width: min(86vw, 350px); }
+      .np-title { font-size: 20px; }
       .shelf-title { font-size: 22px; }
       .quick-picks-grid { grid-auto-columns: minmax(270px, 85vw); }
       .ytm-card { width: 152px; }
@@ -1613,25 +1864,95 @@
     </div>
   </div>
 
-  <!-- FULL-SCREEN YOUTUBE MUSIC PLAYER DRAWER (ART / EMBED + UP NEXT / LYRICS / RELATED) -->
+  <!-- FULL-SCREEN SPOTIFY-STYLE NOW PLAYING PAGE -->
   <div class="player-drawer" id="playerDrawer">
-    <div class="drawer-stage">
-      <div class="stage-art-box" id="stageArtBox">♪</div>
-      <div class="stage-embed-box" id="stageEmbedBox"></div>
-      <div style="text-align:center;width:100%;max-width:460px;padding:0 8px;overflow-wrap:anywhere;">
-        <div id="stageTitle" style="font-size:22px;font-weight:700;">Nothing playing</div>
-        <div id="stageArtist" style="font-size:14px;color:var(--text-sec);margin-top:4px;">Pick any track from Home</div>
+    <div class="np-header">
+      <button class="icon-circle" id="npCloseBtn" type="button" title="Minimize player">
+        <svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+      </button>
+      <div class="np-header-meta">
+        <div class="np-kicker" id="npSourceKicker">PLAYING FROM MUSIC X</div>
+        <div class="np-context" id="npContextLabel">Quick picks</div>
       </div>
-      <div class="stage-actions" id="stageActions"></div>
+      <button class="icon-circle" id="npQueueJumpBtn" type="button" title="Up Next &amp; Lyrics">
+        <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+      </button>
     </div>
 
-    <div class="drawer-panel">
-      <div class="drawer-tabs">
-        <button class="drawer-tab active" data-dtab="queue" type="button">UP NEXT</button>
-        <button class="drawer-tab" data-dtab="lyrics" type="button">LYRICS</button>
-        <button class="drawer-tab" data-dtab="related" type="button">RELATED</button>
+    <div class="np-layout">
+      <div class="drawer-stage">
+        <div class="stage-art-box" id="stageArtBox">♪</div>
+        <div class="stage-embed-box" id="stageEmbedBox"></div>
+
+        <!-- Floating live lyric line just like Spotify -->
+        <div class="np-live-lyric" id="npLiveLyric" title="Tap to view full lyrics"></div>
+
+        <!-- Title + Artist + Add/Like (+) button -->
+        <div class="np-track-row">
+          <div class="np-track-info">
+            <div class="np-title" id="stageTitle">Nothing playing</div>
+            <div class="np-artist" id="stageArtist">Pick any track from Home</div>
+          </div>
+          <button class="np-plus-btn" id="npLikeBtn" type="button" title="Save to Liked Music">＋</button>
+        </div>
+
+        <!-- Full-width Seek Bar & Timestamps -->
+        <div class="np-seek-wrap">
+          <input id="npSeekBar" type="range" min="0" max="1" step="0.5" value="0" />
+          <div class="np-times">
+            <span id="npCurTime">0:00</span>
+            <span id="npTotTime">0:00</span>
+          </div>
+        </div>
+
+        <!-- Big Centered Transport Controls -->
+        <div class="np-controls">
+          <button class="np-ctrl-btn" id="npShuffleBtn" type="button" title="Shuffle">
+            <svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+          </button>
+          <button class="np-ctrl-btn big-skip" id="npPrevBtn" type="button" title="Previous">
+            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button class="np-play-circle" id="npPlayBtn" type="button" title="Play / Pause">▶</button>
+          <button class="np-ctrl-btn big-skip" id="npNextBtn" type="button" title="Next">
+            <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+          <button class="np-ctrl-btn" id="npRepeatBtn" type="button" title="Repeat">
+            <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+          </button>
+        </div>
+
+        <!-- Bottom Output / Quality + Utility Icons -->
+        <div class="np-util-row">
+          <div class="np-device-pill" id="npOutputBadge">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor;"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg>
+            <span id="npOutputText">Music X Audio</span>
+          </div>
+          <div class="np-util-btns">
+            <button class="icon-circle" id="npDownloadBtn" type="button" title="Download song" style="width:36px;height:36px;">
+              <svg viewBox="0 0 24 24" style="width:19px;height:19px;"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+            </button>
+            <button class="icon-circle" id="npShareBtn" type="button" title="Share track" style="width:36px;height:36px;">
+              <svg viewBox="0 0 24 24" style="width:19px;height:19px;"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
+            </button>
+            <button class="icon-circle" id="npQueueTabBtn" type="button" title="Up Next queue" style="width:36px;height:36px;">
+              <svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="stage-actions" id="stageActions"></div>
       </div>
-      <div class="drawer-body" id="drawerBody"></div>
+
+      <!-- Lyrics preview / Up Next / Related Card -->
+      <div class="drawer-panel" id="npPanelCard">
+        <div class="drawer-tabs">
+          <button class="drawer-tab active" data-dtab="lyrics" type="button">LYRICS PREVIEW</button>
+          <button class="drawer-tab" data-dtab="queue" type="button">UP NEXT</button>
+          <button class="drawer-tab" data-dtab="related" type="button">RELATED</button>
+        </div>
+        <div class="drawer-body" id="drawerBody"></div>
+      </div>
     </div>
   </div>
 
@@ -2013,7 +2334,7 @@
         libTab: "likes", // "likes" | "recent" | "pl:<id>"
         sourceFilter: "all",
         drawerOpen: false,
-        drawerTab: "queue", // "queue" | "lyrics" | "related"
+        drawerTab: "lyrics", // "queue" | "lyrics" | "related"
         activeMood: "default",
         homeQuickPicks: [],
         homeShelf3: [],
@@ -2072,6 +2393,17 @@
       const stageTitle = $("stageTitle");
       const stageArtist = $("stageArtist");
       const stageActions = $("stageActions");
+      const npLiveLyric = $("npLiveLyric");
+      const npLikeBtn = $("npLikeBtn");
+      const npSeekBar = $("npSeekBar");
+      const npCurTime = $("npCurTime");
+      const npTotTime = $("npTotTime");
+      const npPlayBtn = $("npPlayBtn");
+      const npShuffleBtn = $("npShuffleBtn");
+      const npRepeatBtn = $("npRepeatBtn");
+      const npOutputText = $("npOutputText");
+      const npSourceKicker = $("npSourceKicker");
+      const npContextLabel = $("npContextLabel");
       const seekBar = $("seekBar");
       const curTime = $("curTime");
       const totTime = $("totTime");
@@ -2453,9 +2785,16 @@
       }
 
       function prefetchTrackAudio(track) {
-        if (!track || track.source !== "ytmusic" || track.isPlaylist || track.streamUrl) return;
-        resolveYouTubeDirectAudio(track.id).then((url) => {
-          if (url) track.streamUrl = url;
+        if (!track || track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
+        findCleanSaavnMatch(track).then((matches) => {
+          if (matches && matches.length) {
+            track.resolvedDirectUrl = matches[0].streamUrl;
+            track.downloadUrl = matches[0].downloadUrl || matches[0].streamUrl;
+            return;
+          }
+          return resolveYouTubeDirectAudio(track.id).then((url) => {
+            if (url) track.resolvedDirectUrl = url;
+          });
         }).catch(() => {});
       }
 
@@ -2940,13 +3279,89 @@
         }
       }
 
-      function clearStageEmbed() {
-        stageEmbedBox.className = "stage-embed-box";
-        stageEmbedBox.style.height = "";
-        stageEmbedBox.innerHTML = "";
+      function clearStageEmbed(destroyPlayer = false) {
+        stageEmbedBox.classList.remove("show");
         stageArtBox.style.display = "flex";
-        ytPlayer = null;
         if (ytPollTimer) { clearInterval(ytPollTimer); ytPollTimer = null; }
+        if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+          try { ytPlayer.pauseVideo(); } catch {}
+        }
+        if (destroyPlayer) {
+          stageEmbedBox.className = "stage-embed-box";
+          stageEmbedBox.style.height = "";
+          stageEmbedBox.innerHTML = "";
+          ytPlayer = null;
+        }
+      }
+
+      // Smoothly fade audio volume in over 160ms for seamless track transitions
+      let fadeRafId = null;
+      function smoothFadeInAudio() {
+        if (fadeRafId) cancelAnimationFrame(fadeRafId);
+        const targetVol = Number(volBar.value) || 1;
+        audio.volume = Math.min(0.08, targetVol);
+        const start = performance.now();
+        const durMs = 170;
+        function step(now) {
+          const t = Math.min(1, (now - start) / durMs);
+          audio.volume = targetVol * (0.08 + 0.92 * t);
+          if (t < 1) fadeRafId = requestAnimationFrame(step);
+          else fadeRafId = null;
+        }
+        fadeRafId = requestAnimationFrame(step);
+      }
+
+      // Dynamic Spotify-like background palette per track
+      const NP_PALETTES = [
+        ["#194d2c", "#0c2214", "rgba(21, 70, 38, 0.72)"],
+        ["#1c3f4a", "#0c1d24", "rgba(20, 56, 66, 0.72)"],
+        ["#1d4a38", "#0c2018", "rgba(22, 66, 48, 0.72)"],
+        ["#2f3e1d", "#151d0c", "rgba(42, 58, 24, 0.72)"],
+        ["#184440", "#0a1e1c", "rgba(18, 60, 56, 0.72)"],
+        ["#293c30", "#111a15", "rgba(34, 54, 42, 0.72)"]
+      ];
+
+      function updateNowPlayingTheme(track) {
+        if (!track) return;
+        let hash = 0;
+        const s = String(track.id || track.title || "");
+        for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
+        const pal = NP_PALETTES[Math.abs(hash) % NP_PALETTES.length];
+        playerDrawer.style.setProperty("--np-top", pal[0]);
+        playerDrawer.style.setProperty("--np-mid", pal[1]);
+        playerDrawer.style.setProperty("--np-card", pal[2]);
+
+        // Try sampling real artwork color when CORS allows (falls back seamlessly to pal)
+        if (track.artwork) {
+          const probe = new Image();
+          probe.crossOrigin = "anonymous";
+          probe.onload = () => {
+            try {
+              const c = document.createElement("canvas");
+              c.width = 16;
+              c.height = 16;
+              const ctx = c.getContext("2d");
+              ctx.drawImage(probe, 0, 0, 16, 16);
+              const d = ctx.getImageData(0, 0, 16, 16).data;
+              let r = 0, g = 0, b = 0, n = 0;
+              for (let i = 0; i < d.length; i += 4) {
+                const br = d[i] + d[i + 1] + d[i + 2];
+                if (br > 55 && br < 680) {
+                  r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+                }
+              }
+              if (n > 4) {
+                r = Math.round((r / n) * 0.52);
+                g = Math.round((g / n) * 0.52);
+                b = Math.round((b / n) * 0.52);
+                playerDrawer.style.setProperty("--np-top", `rgb(${r}, ${g}, ${b})`);
+                playerDrawer.style.setProperty("--np-mid", `rgb(${Math.round(r * 0.42)}, ${Math.round(g * 0.42)}, ${Math.round(b * 0.42)})`);
+                playerDrawer.style.setProperty("--np-card", `rgba(${Math.min(255, Math.round(r * 1.1))}, ${Math.min(255, Math.round(g * 1.1))}, ${Math.min(255, Math.round(b * 1.1))}, 0.72)`);
+              }
+            } catch {}
+          };
+          probe.src = track.artwork;
+        }
       }
 
       function ensureYouTubeIframeApi() {
@@ -3037,6 +3452,7 @@
       }
 
       function mountSpotifyEmbed(track) {
+        clearStageEmbed(true);
         state.playbackMode = "spotify-embed";
         openDrawer(true);
         const kind = track.spotifyKind || "track";
@@ -3125,17 +3541,26 @@
         const sym = playing ? "❚❚" : "▶";
         playPauseBtn.textContent = sym;
         mobilePlayBtn.textContent = sym;
+        npPlayBtn.textContent = sym;
+        npPlayBtn.classList.remove("loading");
+      }
+
+      function setBufferingUI() {
+        playPauseBtn.textContent = "…";
+        mobilePlayBtn.textContent = "…";
+        npPlayBtn.textContent = "…";
+        npPlayBtn.classList.add("loading");
       }
 
       function renderStageActions(track) {
         stageActions.innerHTML = "";
         if (!track) return;
 
-        if (track.source === "spotify" || track.source === "ytmusic") {
+        if (track.source === "spotify") {
           const bridgeBtn = document.createElement("button");
           bridgeBtn.type = "button";
           bridgeBtn.className = "white-play-btn";
-          bridgeBtn.textContent = track.source === "spotify" ? "▶ Stream Full 320k Free" : "Match 320k Audio";
+          bridgeBtn.textContent = "▶ Stream Full 320k Free";
           bridgeBtn.addEventListener("click", () => matchAndPlayFullTrack(track));
           stageActions.appendChild(bridgeBtn);
         }
@@ -3144,7 +3569,9 @@
           const addBtn = document.createElement("button");
           addBtn.type = "button";
           addBtn.className = "outline-pill";
-          addBtn.textContent = "+ Add to playlist";
+          addBtn.style.height = "30px";
+          addBtn.style.fontSize = "12px";
+          addBtn.textContent = `+ Add to ${state.playlists[0].name}`;
           addBtn.addEventListener("click", () => {
             const pl = state.playlists[0];
             if (!pl.tracks.some((x) => trackKey(x) === trackKey(track))) {
@@ -3156,31 +3583,23 @@
           });
           stageActions.appendChild(addBtn);
         }
+      }
 
-        if (track.downloadUrl || track.streamUrl) {
-          const dlBtn = document.createElement("button");
-          dlBtn.type = "button";
-          dlBtn.className = "outline-pill";
-          dlBtn.textContent = "↓ Download";
-          dlBtn.addEventListener("click", () => {
-            const url = track.downloadUrl || track.streamUrl;
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `${track.title.replace(/[^a-z0-9 _-]/gi, "") || "music-x-track"}.m4a`;
-            a.target = "_blank";
-            a.rel = "noopener";
-            a.click();
-            showToast(`Downloading "${track.title}" (${state.downloadQuality})…`, true);
-          });
-          stageActions.appendChild(dlBtn);
+      async function tryDirectAudioUrl(url, track, token) {
+        if (!url) return false;
+        try {
+          isUnlockingAudio = false;
+          audio.muted = false;
+          audio.src = url;
+          audio.currentTime = 0;
+          await audio.play();
+          if (token !== state.playToken) return false;
+          smoothFadeInAudio();
+          audioGestureUnlocked = true;
+          return true;
+        } catch {
+          return false;
         }
-
-        const likeBtn = document.createElement("button");
-        likeBtn.type = "button";
-        likeBtn.className = "outline-pill";
-        likeBtn.textContent = isLiked(track) ? "♥ Liked" : "♡ Like";
-        likeBtn.addEventListener("click", () => toggleLike(track));
-        stageActions.appendChild(likeBtn);
       }
 
       async function playAtIndex(idx) {
@@ -3189,17 +3608,24 @@
         const track = state.queue[idx];
         const token = ++state.playToken;
 
+        // Immediately hide any previous YouTube/Spotify embed & animate artwork smoothly (eliminates stale-video flicker!)
         stopAllPlayback();
+        clearStageEmbed(false);
         hideToast();
         state.lyrics = [];
         state.plainLyrics = null;
         state.activeLyricIdx = -1;
         state.relatedTracks = [];
+        npLiveLyric.textContent = "";
+        updateProgressUI(0, track.duration || 0);
 
+        stageArtBox.classList.add("switching");
         recordRecent(track);
         renderPlayerUI();
+        updateNowPlayingTheme(track);
         refreshVisibleLists();
         renderDrawerBody();
+        requestAnimationFrame(() => setTimeout(() => stageArtBox.classList.remove("switching"), 90));
 
         if (track.source === "spotify") {
           mountSpotifyEmbed(track);
@@ -3207,72 +3633,89 @@
           return;
         }
 
+        setBufferingUI();
+
         if (track.source === "ytmusic") {
           if (track.isPlaylist) {
             await mountYouTubeEmbed(track);
             return;
           }
-          playPauseBtn.textContent = "…";
-          mobilePlayBtn.textContent = "…";
 
-          let directAudio = null;
           if (state.youtubeAudioOnly) {
-            directAudio = track.streamUrl || (await resolveYouTubeDirectAudio(track.id));
-            if (token !== state.playToken) return;
+            state.playbackMode = "audio";
 
-            // If public YouTube audio proxies are busy, try a strictly verified non-karaoke JioSaavn match
-            if (!directAudio) {
-              const cleanMatches = await findCleanSaavnMatch(track);
+            // 1. If track already has a resolved/prefetched direct audio URL (non-Render), try it instantaneously
+            if (track.resolvedDirectUrl) {
+              const ok = await tryDirectAudioUrl(track.resolvedDirectUrl, track, token);
               if (token !== state.playToken) return;
-              if (cleanMatches.length) {
-                directAudio = cleanMatches[0].streamUrl;
-                if (!track.downloadUrl) track.downloadUrl = cleanMatches[0].downloadUrl || directAudio;
+              if (ok) {
+                npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Direct Audio`;
+                updateMediaSession(track);
+                loadLyricsAndRelated(track, token);
+                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                return;
+              }
+              track.resolvedDirectUrl = null;
+            }
+
+            // 2. Fast ~250ms verified official JioSaavn 320k audio match (zero YouTube bot-blocks, zero iframe flash!)
+            const cleanSaavn = await findCleanSaavnMatch(track);
+            if (token !== state.playToken) return;
+            if (cleanSaavn.length) {
+              const saavnUrl = cleanSaavn[0].streamUrl;
+              const ok = await tryDirectAudioUrl(saavnUrl, track, token);
+              if (token !== state.playToken) return;
+              if (ok) {
+                track.resolvedDirectUrl = saavnUrl;
+                track.downloadUrl = cleanSaavn[0].downloadUrl || saavnUrl;
+                if (cleanSaavn[0].artwork && (!track.artwork || track.artwork.includes("hqdefault"))) {
+                  track.artwork = cleanSaavn[0].artwork;
+                  renderPlayerUI();
+                  updateNowPlayingTheme(track);
+                }
+                npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Audio · Instant`;
+                updateMediaSession(track);
+                loadLyricsAndRelated(track, token);
+                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                return;
               }
             }
-          }
 
-          if (directAudio) {
-            track.streamUrl = directAudio;
-            clearStageEmbed();
-            state.playbackMode = "audio";
-            try {
-              isUnlockingAudio = false;
-              audio.muted = false;
-              audio.src = directAudio;
-              audio.currentTime = 0;
-              await audio.play();
-              audioGestureUnlocked = true;
-              updateMediaSession(track);
-              loadLyricsAndRelated(track, token);
-              if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
-              return;
-            } catch {
+            // 3. For YouTube-only tracks (Coke Studio, rare remixes, etc.), try private Render / Piped / Invidious audio-only stream
+            const directAudio = await resolveYouTubeDirectAudio(track.id);
+            if (token !== state.playToken) return;
+            if (directAudio) {
+              const ok = await tryDirectAudioUrl(directAudio, track, token);
+              if (token !== state.playToken) return;
+              if (ok) {
+                track.resolvedDirectUrl = directAudio;
+                track.downloadUrl = directAudio;
+                npOutputText.textContent = "YouTube Direct Audio";
+                updateMediaSession(track);
+                loadLyricsAndRelated(track, token);
+                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                return;
+              }
               ytStreamCache.delete(track.id);
-              track.streamUrl = null;
             }
           }
 
+          // 4. Final fallback: persistent reused YouTube player
+          npOutputText.textContent = "YouTube Player";
           await mountYouTubeEmbed(track);
           loadLyricsAndRelated(track, token);
           if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
           return;
         }
 
-        clearStageEmbed();
         state.playbackMode = "audio";
-        playPauseBtn.textContent = "…";
-        try {
-          isUnlockingAudio = false;
-          audio.muted = false;
-          audio.src = track.streamUrl;
-          audio.currentTime = 0;
-          await audio.play();
-          audioGestureUnlocked = true;
-        } catch {
-          if (token === state.playToken) {
-            showToast(`Could not play "${track.title}". Try another song.`);
-            setPlayIcon(false);
-          }
+        const ok = await tryDirectAudioUrl(track.streamUrl, track, token);
+        if (token !== state.playToken) return;
+        if (ok) {
+          npOutputText.textContent = track.isLive ? "Live Radio" : `${state.streamQuality.replace("kbps", "k")} Direct Audio`;
+        } else {
+          showToast(`Could not play "${track.title}". Try another song.`);
+          setPlayIcon(false);
         }
         updateMediaSession(track);
         loadLyricsAndRelated(track, token);
@@ -3385,6 +3828,10 @@
         const liked = isLiked(t);
         barLikeBtn.textContent = liked ? "♥" : "♡";
         barLikeBtn.classList.toggle("liked", liked);
+        npLikeBtn.textContent = liked ? "✓" : "＋";
+        npLikeBtn.classList.toggle("liked", liked);
+        npSourceKicker.textContent = state.view === "explore" ? "PLAYING FROM SEARCH" : (state.view === "library" ? "PLAYING FROM LIBRARY" : "PLAYING FROM MUSIC X");
+        npContextLabel.textContent = t.album && t.album !== "YouTube Music" ? t.album : (state.activeMood === "default" ? "Quick picks" : `${state.activeMood} picks`);
         renderStageActions(t);
       }
 
@@ -3434,16 +3881,28 @@
 
       function updateProgressUI(cur, dur) {
         const track = currentTrack();
-        curTime.textContent = fmtTime(cur);
-        totTime.textContent = track && track.isLive ? "LIVE" : fmtTime(dur);
+        const curStr = fmtTime(cur);
+        const totStr = track && track.isLive ? "LIVE" : fmtTime(dur);
+        curTime.textContent = curStr;
+        totTime.textContent = totStr;
+        npCurTime.textContent = curStr;
+        npTotTime.textContent = totStr;
+
         if (dur > 0) {
+          const clamped = Math.min(cur, dur);
           seekBar.max = String(dur);
-          seekBar.value = String(Math.min(cur, dur));
+          seekBar.value = String(clamped);
+          npSeekBar.max = String(dur);
+          npSeekBar.value = String(clamped);
           const pct = Math.min(100, (cur / dur) * 100);
           seekBar.style.background = `linear-gradient(to right, #22c55e ${pct}%, rgba(255,255,255,0.18) ${pct}%)`;
+          npSeekBar.style.background = `linear-gradient(to right, #ffffff ${pct}%, rgba(255,255,255,0.24) ${pct}%)`;
+        } else {
+          npSeekBar.value = "0";
+          npSeekBar.style.background = "rgba(255,255,255,0.24)";
         }
 
-        if (state.lyrics.length && state.drawerTab === "lyrics") {
+        if (state.lyrics.length) {
           let idx = -1;
           for (let i = 0; i < state.lyrics.length; i++) {
             if (state.lyrics[i].time <= cur) idx = i;
@@ -3451,11 +3910,14 @@
           }
           if (idx !== state.activeLyricIdx) {
             state.activeLyricIdx = idx;
-            drawerBody.querySelectorAll(".lyric-line").forEach((el, i) => {
-              const on = i === idx;
-              el.classList.toggle("active", on);
-              if (on) el.scrollIntoView({ behavior: "smooth", block: "center" });
-            });
+            npLiveLyric.textContent = idx >= 0 ? state.lyrics[idx].text : "";
+            if (state.drawerTab === "lyrics") {
+              drawerBody.querySelectorAll(".lyric-line").forEach((el, i) => {
+                const on = i === idx;
+                el.classList.toggle("active", on);
+                if (on) el.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
           }
         }
       }
@@ -3634,7 +4096,7 @@
         const t = currentTrack();
         if (t && t.source === "ytmusic") {
           ytStreamCache.delete(t.id);
-          t.streamUrl = null;
+          t.resolvedDirectUrl = null;
           mountYouTubeEmbed(t);
           return;
         }
@@ -3933,10 +4395,12 @@
       $("shuffleBtn").addEventListener("click", () => {
         state.shuffle = !state.shuffle;
         $("shuffleBtn").classList.toggle("toggle-active", state.shuffle);
+        npShuffleBtn.classList.toggle("toggle-active", state.shuffle);
       });
       $("repeatBtn").addEventListener("click", () => {
         state.repeat = !state.repeat;
         $("repeatBtn").classList.toggle("toggle-active", state.repeat);
+        npRepeatBtn.classList.toggle("toggle-active", state.repeat);
       });
 
       barLikeBtn.addEventListener("click", (e) => {
@@ -3946,13 +4410,90 @@
 
       $("barCenterToggle").addEventListener("click", () => openDrawer());
       $("drawerToggleBtn").addEventListener("click", () => openDrawer());
+      $("npCloseBtn").addEventListener("click", () => openDrawer(false));
+
+      npPlayBtn.addEventListener("click", togglePlayPause);
+      $("npPrevBtn").addEventListener("click", playPrev);
+      $("npNextBtn").addEventListener("click", playNext);
+      npLikeBtn.addEventListener("click", () => toggleLike(currentTrack()));
+      npSeekBar.addEventListener("input", () => seekTo(Number(npSeekBar.value)));
+
+      npShuffleBtn.addEventListener("click", () => $("shuffleBtn").click());
+      npRepeatBtn.addEventListener("click", () => $("repeatBtn").click());
+
+      function selectDrawerTab(tabName) {
+        state.drawerTab = tabName;
+        document.querySelectorAll(".drawer-tab").forEach((x) => x.classList.toggle("active", x.dataset.dtab === tabName));
+        renderDrawerBody();
+      }
+
+      npLiveLyric.addEventListener("click", () => {
+        selectDrawerTab("lyrics");
+        $("npPanelCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      $("npQueueTabBtn").addEventListener("click", () => {
+        selectDrawerTab("queue");
+        $("npPanelCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      $("npQueueJumpBtn").addEventListener("click", () => {
+        selectDrawerTab(state.drawerTab === "queue" ? "lyrics" : "queue");
+        $("npPanelCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      $("npDownloadBtn").addEventListener("click", () => {
+        const track = currentTrack();
+        if (!track) return;
+        const url = track.downloadUrl || track.resolvedDirectUrl || track.streamUrl;
+        if (!url) {
+          showToast("Direct download isn't available for this stream.", true);
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${track.title.replace(/[^a-z0-9 _-]/gi, "") || "music-x-track"}.m4a`;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.click();
+        showToast(`Downloading "${track.title}" (${state.downloadQuality})…`, true);
+      });
+
+      $("npShareBtn").addEventListener("click", async () => {
+        const track = currentTrack();
+        if (!track) return;
+        const shareUrl = track.source === "ytmusic"
+          ? `https://music.youtube.com/watch?v=${track.id}`
+          : (track.spotifyUrl || window.location.href);
+        const text = `Listening to ${track.title} by ${track.artists.join(", ")} on Music X`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: track.title, text, url: shareUrl });
+          } else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(`${text} ${shareUrl}`);
+            showToast("Track link copied to clipboard.", true);
+          }
+        } catch {}
+      });
+
+      // Swipe down on Now Playing header/art to smoothly close
+      let npTouchY = 0;
+      playerDrawer.addEventListener("touchstart", (e) => {
+        if (playerDrawer.scrollTop <= 2 && e.touches.length === 1) {
+          npTouchY = e.touches[0].clientY;
+        } else {
+          npTouchY = 0;
+        }
+      }, { passive: true });
+      playerDrawer.addEventListener("touchend", (e) => {
+        if (npTouchY && e.changedTouches.length === 1) {
+          if (e.changedTouches[0].clientY - npTouchY > 95) openDrawer(false);
+        }
+        npTouchY = 0;
+      }, { passive: true });
 
       document.querySelectorAll(".drawer-tab").forEach((tb) => {
-        tb.addEventListener("click", () => {
-          state.drawerTab = tb.dataset.dtab;
-          document.querySelectorAll(".drawer-tab").forEach((x) => x.classList.toggle("active", x === tb));
-          renderDrawerBody();
-        });
+        tb.addEventListener("click", () => selectDrawerTab(tb.dataset.dtab));
       });
 
       seekBar.addEventListener("input", () => seekTo(Number(seekBar.value)));
