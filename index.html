@@ -1144,21 +1144,31 @@
 
     .stage-embed-box {
       display: none;
-      width: min(100%, 500px);
+      width: min(100%, 420px);
       border-radius: 14px;
       overflow: hidden;
       background: #000;
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+      align-items: center;
+      justify-content: center;
     }
 
-    .stage-embed-box.show { display: block; }
-    .stage-embed-box.yt-ratio { aspect-ratio: 16 / 9; }
+    .stage-embed-box.show { display: flex; }
+    .stage-embed-box.yt-ratio { aspect-ratio: 1 / 1; }
+    .stage-embed-box.yt-ratio iframe,
+    .stage-embed-box.yt-ratio #ytEmbedTarget {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
     .stage-embed-box iframe { width: 100%; height: 100%; border: 0; display: block; }
 
-    /* Live single-line floating lyric above title (matching Spotify Now Playing) */
+    /* Live single-line floating lyric above title — fixed height prevents layout jump */
     .np-live-lyric {
       width: 100%;
-      min-height: 22px;
+      height: 22px;
+      line-height: 22px;
       font-size: 14px;
       font-weight: 600;
       color: rgba(255, 255, 255, 0.92);
@@ -1166,12 +1176,10 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-top: 6px;
+      margin-top: 4px;
       transition: opacity 0.2s ease;
       cursor: pointer;
     }
-
-    .np-live-lyric:empty { min-height: 6px; }
 
     .np-track-row {
       width: 100%;
@@ -1590,7 +1598,7 @@
         padding: 10px 20px 28px;
         gap: 20px;
       }
-      .stage-art-box { width: min(82vw, 390px); }
+      .stage-art-box, .stage-embed-box.yt-ratio { width: min(82vw, 390px); }
       .drawer-panel { max-height: 420px; }
     }
 
@@ -1609,7 +1617,7 @@
       .bar-center { justify-content: flex-start; }
       .vol-slider, #shuffleBtn, #repeatBtn { display: none; }
       .np-layout { padding: 6px 18px 28px; }
-      .stage-art-box { width: min(86vw, 350px); }
+      .stage-art-box, .stage-embed-box.yt-ratio { width: min(86vw, 350px); }
       .np-title { font-size: 20px; }
       .shelf-title { font-size: 22px; }
       .quick-picks-grid { grid-auto-columns: minmax(270px, 85vw); }
@@ -2281,6 +2289,7 @@
         (/Safari/i.test(navigator.userAgent) && !/Chrome|CriOS|FxiOS|Android/i.test(navigator.userAgent));
       let audioGestureUnlocked = false;
       let isUnlockingAudio = false;
+      let isAttemptingDirectAudio = false;
 
       function unlockAudioForMobile() {
         if (audioGestureUnlocked) return;
@@ -2623,9 +2632,9 @@
           return mt.includes("mp4") || mt.includes("m4a") || mt.includes("aac") || fmt.includes("m4a");
         };
 
-        // iPhone / Safari cannot play audio/webm (Opus) in HTML5 <audio> — strictly require MP4/AAC
+        // iPhone / Safari requires MP4/AAC; Android/Chrome/Desktop can play higher-quality 48kHz Opus (itag 251/774)
         const mp4Only = valid.filter(isMp4);
-        const pool = IS_IOS_SAFARI ? mp4Only : (mp4Only.length ? mp4Only : valid);
+        const pool = IS_IOS_SAFARI ? mp4Only : valid;
         if (!pool.length) return null;
 
         const targetBps = state.streamQuality === "96kbps" ? 68000 : (state.streamQuality === "160kbps" ? 132000 : 320000);
@@ -2646,11 +2655,13 @@
             );
             const list = (data && Array.isArray(data.results)) ? data.results : [];
             if (list.length) {
+              const fmtParam = IS_IOS_SAFARI ? "m4a" : "opus";
               return list.map((it) => ({
                 ...it,
                 source: "ytmusic",
-                streamUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}`,
-                downloadUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}`
+                artwork: upgradeArtworkUrl(it.artwork, it.id),
+                streamUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}?fmt=${fmtParam}`,
+                downloadUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}?fmt=m4a`
               }));
             }
           } catch {}
@@ -2680,7 +2691,7 @@
                   artists: [String(it.uploaderName || "YouTube Music").replace(/ - Topic$/i, "")],
                   album: "YouTube Music",
                   duration: Number(it.duration) || 0,
-                  artwork: it.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                  artwork: upgradeArtworkUrl(it.thumbnail, id),
                   streamUrl: null
                 };
               })
@@ -2710,9 +2721,10 @@
                 artists: [String(it.author || "YouTube").replace(/ - Topic$/i, "")],
                 album: "YouTube Music",
                 duration: Number(it.lengthSeconds) || 0,
-                artwork:
-                  (Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url) ||
-                  `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
+                artwork: upgradeArtworkUrl(
+                  Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url,
+                  it.videoId
+                ),
                 streamUrl: null
               }));
           })());
@@ -2728,7 +2740,8 @@
       async function resolveYouTubeDirectAudio(videoId) {
         if (!videoId) return null;
         if (CUSTOM_AUDIO_API) {
-          return `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(videoId)}`;
+          const fmtParam = IS_IOS_SAFARI ? "m4a" : "opus";
+          return `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(videoId)}?fmt=${fmtParam}`;
         }
         const cached = ytStreamCache.get(videoId);
         if (cached && Date.now() - cached.ts < 25 * 60 * 1000) {
@@ -2785,17 +2798,38 @@
       }
 
       function prefetchTrackAudio(track) {
-        if (!track || track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
+        if (!track) return;
+        // Pre-warm HD cover artwork in browser cache so track switch has zero image pop-in
+        const hdArt = upgradeArtworkUrl(track.artwork, track.source === "ytmusic" ? track.id : "");
+        if (hdArt) {
+          track.artwork = hdArt;
+          const img = new Image();
+          img.src = hdArt;
+        }
+        if (track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
         findCleanSaavnMatch(track).then((matches) => {
           if (matches && matches.length) {
             track.resolvedDirectUrl = matches[0].streamUrl;
             track.downloadUrl = matches[0].downloadUrl || matches[0].streamUrl;
+            if (matches[0].artwork) {
+              track.artwork = upgradeArtworkUrl(matches[0].artwork);
+              const artImg = new Image();
+              artImg.src = track.artwork;
+            }
+            if (matches[0].duration) track.duration = matches[0].duration;
             return;
           }
           return resolveYouTubeDirectAudio(track.id).then((url) => {
             if (url) track.resolvedDirectUrl = url;
           });
         }).catch(() => {});
+      }
+
+      function prefetchQueueAhead(fromIdx) {
+        for (let offset = 1; offset <= 3; offset++) {
+          const next = state.queue[fromIdx + offset];
+          if (next) prefetchTrackAudio(next);
+        }
       }
 
       async function searchSpotifyApi(query) {
@@ -2998,20 +3032,64 @@
 
       // ---------- UI Builders ----------
 
+      function upgradeArtworkUrl(url, ytId = "") {
+        let u = String(url || "").trim();
+        if (!u && ytId) return `https://i.ytimg.com/vi/${ytId}/maxresdefault.jpg`;
+        if (!u) return null;
+
+        // Upgrade YouTube Music / Google CDN square album covers (e.g. =w60-h60 -> =w1000-h1000-l90-rj)
+        if (/googleusercontent\.com|ggpht\.com/i.test(u)) {
+          return u.replace(/=w\d+-h\d+[^&\s]*|=s\d+[^&\s]*/i, "=w1000-h1000-l90-rj");
+        }
+        // Upgrade JioSaavn thumbnails (50x50 / 150x150 -> 500x500)
+        if (/saavncdn\.com/i.test(u)) {
+          return u.replace(/\d+x\d+(?=\.jpg|\.png|\.webp)/i, "500x500");
+        }
+        // Upgrade YouTube video thumbnails to 1280x720 HD (no 4:3 black bars)
+        const ytThumbMatch = u.match(/i\d*\.ytimg\.com\/vi(?:_webp)?\/([a-zA-Z0-9_-]{11})\//i);
+        if (ytThumbMatch) {
+          return `https://i.ytimg.com/vi/${ytThumbMatch[1]}/maxresdefault.jpg`;
+        }
+        return u;
+      }
+
       function setImgInto(container, url, fallbackText = "♪") {
         container.innerHTML = "";
-        if (!url) {
+        const upgraded = upgradeArtworkUrl(url);
+        if (!upgraded) {
           container.textContent = fallbackText;
           return;
         }
         const img = document.createElement("img");
-        img.src = url;
         img.alt = "";
         img.loading = "lazy";
+
+        const tryNextYtThumb = () => {
+          if (img.src.includes("/maxresdefault.jpg")) {
+            img.src = img.src.replace("/maxresdefault.jpg", "/sddefault.jpg");
+            return true;
+          }
+          if (img.src.includes("/sddefault.jpg")) {
+            img.src = img.src.replace("/sddefault.jpg", "/hqdefault.jpg");
+            return true;
+          }
+          return false;
+        };
+
+        // YouTube returns a tiny 120x90 gray placeholder when maxresdefault/sddefault doesn't exist
+        img.onload = () => {
+          if (img.naturalWidth > 0 && img.naturalWidth <= 120 && (img.src.includes("/maxresdefault.jpg") || img.src.includes("/sddefault.jpg"))) {
+            tryNextYtThumb();
+          }
+        };
+
         img.onerror = () => {
+          if (tryNextYtThumb()) return;
           container.innerHTML = "";
           container.textContent = fallbackText;
         };
+
+        img.src = upgraded;
         container.appendChild(img);
       }
 
@@ -3384,6 +3462,8 @@
 
       async function mountYouTubeEmbed(track) {
         state.playbackMode = "yt-embed";
+        npOutputText.textContent = "YouTube Player";
+        updateProgressUI(0, track.duration || 0);
         openDrawer(true);
         stageArtBox.style.display = "none";
         stageEmbedBox.className = "stage-embed-box show yt-ratio";
@@ -3444,10 +3524,12 @@
 
         if (ytPollTimer) clearInterval(ytPollTimer);
         ytPollTimer = setInterval(() => {
-          if (!ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
+          if (!ytPlayer || typeof ytPlayer.getCurrentTime !== "function" || typeof ytPlayer.getPlayerState !== "function") return;
+          const st = ytPlayer.getPlayerState();
+          if (st !== window.YT.PlayerState.PLAYING && st !== window.YT.PlayerState.PAUSED) return;
           const cur = ytPlayer.getCurrentTime() || 0;
           const dur = ytPlayer.getDuration() || track.duration || 0;
-          updateProgressUI(cur, dur);
+          if (dur > 0) updateProgressUI(cur, dur);
         }, 400);
       }
 
@@ -3587,6 +3669,7 @@
 
       async function tryDirectAudioUrl(url, track, token) {
         if (!url) return false;
+        isAttemptingDirectAudio = true;
         try {
           isUnlockingAudio = false;
           audio.muted = false;
@@ -3599,6 +3682,8 @@
           return true;
         } catch {
           return false;
+        } finally {
+          if (token === state.playToken) isAttemptingDirectAudio = false;
         }
       }
 
@@ -3634,6 +3719,7 @@
         }
 
         setBufferingUI();
+        npOutputText.textContent = "Loading audio…";
 
         if (track.source === "ytmusic") {
           if (track.isPlaylist) {
@@ -3652,7 +3738,7 @@
                 npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Direct Audio`;
                 updateMediaSession(track);
                 loadLyricsAndRelated(track, token);
-                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                prefetchQueueAhead(idx);
                 return;
               }
               track.resolvedDirectUrl = null;
@@ -3668,15 +3754,15 @@
               if (ok) {
                 track.resolvedDirectUrl = saavnUrl;
                 track.downloadUrl = cleanSaavn[0].downloadUrl || saavnUrl;
-                if (cleanSaavn[0].artwork && (!track.artwork || track.artwork.includes("hqdefault"))) {
-                  track.artwork = cleanSaavn[0].artwork;
+                if (cleanSaavn[0].artwork && (!track.artwork || /ytimg\.com/i.test(track.artwork))) {
+                  track.artwork = upgradeArtworkUrl(cleanSaavn[0].artwork);
                   renderPlayerUI();
                   updateNowPlayingTheme(track);
                 }
                 npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Audio · Instant`;
                 updateMediaSession(track);
                 loadLyricsAndRelated(track, token);
-                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                prefetchQueueAhead(idx);
                 return;
               }
             }
@@ -3693,7 +3779,7 @@
                 npOutputText.textContent = "YouTube Direct Audio";
                 updateMediaSession(track);
                 loadLyricsAndRelated(track, token);
-                if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+                prefetchQueueAhead(idx);
                 return;
               }
               ytStreamCache.delete(track.id);
@@ -3704,7 +3790,7 @@
           npOutputText.textContent = "YouTube Player";
           await mountYouTubeEmbed(track);
           loadLyricsAndRelated(track, token);
-          if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+          prefetchQueueAhead(idx);
           return;
         }
 
@@ -3719,7 +3805,7 @@
         }
         updateMediaSession(track);
         loadLyricsAndRelated(track, token);
-        if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
+        prefetchQueueAhead(idx);
       }
 
       async function loadLyricsAndRelated(track, token) {
@@ -3910,7 +3996,8 @@
           }
           if (idx !== state.activeLyricIdx) {
             state.activeLyricIdx = idx;
-            npLiveLyric.textContent = idx >= 0 ? state.lyrics[idx].text : "";
+            const rawLyric = idx >= 0 ? String(state.lyrics[idx].text || "").trim() : "";
+            npLiveLyric.textContent = /[\p{L}\p{N}]/u.test(rawLyric) ? rawLyric : "";
             if (state.drawerTab === "lyrics") {
               drawerBody.querySelectorAll(".lyric-line").forEach((el, i) => {
                 const on = i === idx;
@@ -4074,12 +4161,16 @@
 
       // ---------- Events ----------
 
-      audio.addEventListener("play", () => {
+      audio.addEventListener("waiting", () => {
+        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        setBufferingUI();
+      });
+      audio.addEventListener("playing", () => {
         if (isUnlockingAudio || audio.src === SILENT_WAV) return;
         setPlayIcon(true);
       });
       audio.addEventListener("pause", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        if (isUnlockingAudio || isAttemptingDirectAudio || audio.src === SILENT_WAV) return;
         setPlayIcon(false);
       });
       audio.addEventListener("ended", () => {
@@ -4092,7 +4183,8 @@
         updateProgressUI(audio.currentTime, dur);
       });
       audio.addEventListener("error", () => {
-        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
+        // Ignore errors while playAtIndex() is already trying candidates — prevents double mountYouTubeEmbed!
+        if (isUnlockingAudio || isAttemptingDirectAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         const t = currentTrack();
         if (t && t.source === "ytmusic") {
           ytStreamCache.delete(t.id);
