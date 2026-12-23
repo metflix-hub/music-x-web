@@ -804,6 +804,108 @@
       line-height: 1.35;
     }
 
+    .card-rank-badge {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(2, 3, 2, 0.82);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: var(--accent-bright);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(6px);
+    }
+
+    .card-album-badge {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(2, 3, 2, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f4fdf7;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Album Detail Modal */
+    .album-modal {
+      max-width: 620px;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .album-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .album-hero-art {
+      width: 112px;
+      height: 112px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a241d;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      color: var(--text-dim);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    .album-hero-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .album-hero-meta { flex: 1; min-width: 0; }
+    .album-hero-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.2;
+      margin-top: 3px;
+    }
+    .album-hero-sub {
+      font-size: 13px;
+      color: var(--text-sec);
+      margin-top: 5px;
+    }
+    .album-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .album-tracks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 46vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .album-track-num {
+      width: 24px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sec);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 560px) {
+      .album-hero { align-items: flex-start; }
+      .album-hero-art { width: 88px; height: 88px; }
+      .album-hero-title { font-size: 17px; }
+    }
+
     /* Quick URL Bridge Cards on Home */
     .url-strip {
       display: grid;
@@ -1734,7 +1836,7 @@
             <button class="mood-chip" data-mood="Commute" type="button">Commute</button>
           </div>
 
-          <!-- SHELF 1: QUICK PICKS (Signature 4-row YTM Grid) -->
+          <!-- SHELF 1: QUICK PICKS (Signature 4-row YTM Grid — 24 Songs) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
@@ -1750,7 +1852,38 @@
             <div class="quick-picks-grid" id="quickPicksGrid"></div>
           </div>
 
-          <!-- SHELF 2: LISTEN AGAIN -->
+          <!-- SHELF 2: TRENDING NOW — INDIA TOP SONGS (Ranked Chart) -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">TOP CHARTS · 2026</div>
+                <h2 class="shelf-title" id="trendingSongsTitle">Trending Now in India</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="trendingSongsPlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="trendingSongsRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="trendingSongsRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="trendingSongsRow"></div>
+          </div>
+
+          <!-- SHELF 3: TRENDING ALBUMS (Clickable Full Albums) -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">NEW &amp; POPULAR ALBUMS</div>
+                <h2 class="shelf-title" id="trendingAlbumsTitle">Trending Albums</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="scroll-arrow" data-scroll-target="trendingAlbumsRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="trendingAlbumsRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="trendingAlbumsRow"></div>
+          </div>
+
+          <!-- SHELF 4: LISTEN AGAIN -->
           <div class="shelf" id="listenAgainShelf">
             <div class="shelf-head">
               <div>
@@ -1765,11 +1898,11 @@
             <div class="card-carousel" id="listenAgainRow"></div>
           </div>
 
-          <!-- SHELF 3: HINDI & BOLLYWOOD HITS -->
+          <!-- SHELF 5: BOLLYWOOD & INDIAN HITS -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">TRENDING NOW</div>
+                <div class="shelf-kicker">HINDI &amp; FILM HITS</div>
                 <h2 class="shelf-title" id="shelf3Title">Bollywood &amp; Indian hits</h2>
               </div>
               <div class="shelf-controls">
@@ -1781,11 +1914,42 @@
             <div class="card-carousel" id="shelf3Row"></div>
           </div>
 
-          <!-- SHELF 4: GLOBAL & ENGLISH TOP PICKS -->
+          <!-- SHELF 6: ICONIC & TOP BOLLYWOOD ALBUMS -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">CHARTS &amp; DISCOVERY</div>
+                <div class="shelf-kicker">FULL SOUNDTRACKS</div>
+                <h2 class="shelf-title" id="bollywoodAlbumsTitle">Top Bollywood Albums</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="scroll-arrow" data-scroll-target="bollywoodAlbumsRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="bollywoodAlbumsRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="bollywoodAlbumsRow"></div>
+          </div>
+
+          <!-- SHELF 7: PUNJABI, INDIE & DESI VIBES -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">PUNJABI &amp; INDIE POP</div>
+                <h2 class="shelf-title" id="punjabiIndieTitle">Punjabi &amp; Indie Trending</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="punjabiIndiePlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="punjabiIndieRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="punjabiIndieRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="punjabiIndieRow"></div>
+          </div>
+
+          <!-- SHELF 8: GLOBAL & ENGLISH TOP PICKS -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">GLOBAL CHARTS</div>
                 <h2 class="shelf-title" id="shelf4Title">Global favourites</h2>
               </div>
               <div class="shelf-controls">
@@ -1795,6 +1959,21 @@
               </div>
             </div>
             <div class="card-carousel" id="shelf4Row"></div>
+          </div>
+
+          <!-- SHELF 9: GLOBAL & ICONIC ALBUMS -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">INTERNATIONAL RELEASES</div>
+                <h2 class="shelf-title" id="globalAlbumsTitle">Global Hit Albums</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="scroll-arrow" data-scroll-target="globalAlbumsRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="globalAlbumsRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="globalAlbumsRow"></div>
           </div>
 
           <!-- SHELF 5: DIRECT YOUTUBE MUSIC / SPOTIFY URL SHORTCUTS -->
@@ -2147,6 +2326,28 @@
     </div>
   </div>
 
+  <!-- ALBUM DETAIL MODAL -->
+  <div class="modal-backdrop" id="albumModal">
+    <div class="modal album-modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="shelf-kicker" style="margin:0;">ALBUM</div>
+        <button class="outline-pill" id="closeAlbumModal" type="button" style="height:30px;padding:0 12px;">Close</button>
+      </div>
+      <div class="album-hero">
+        <div class="album-hero-art" id="albumModalArt">♪</div>
+        <div class="album-hero-meta">
+          <div class="album-hero-title" id="albumModalTitle">Album</div>
+          <div class="album-hero-sub" id="albumModalSub">Loading tracks…</div>
+          <div class="album-hero-actions">
+            <button class="white-play-btn" id="albumModalPlayAll" type="button">▶ Play Album</button>
+            <button class="outline-pill" id="albumModalShuffle" type="button">Shuffle</button>
+          </div>
+        </div>
+      </div>
+      <div class="album-tracks-list" id="albumModalTracks"></div>
+    </div>
+  </div>
+
   <!-- NEW PLAYLIST MODAL -->
   <div class="modal-backdrop" id="playlistModal">
     <div class="modal">
@@ -2195,92 +2396,172 @@
 
       const MOOD_PRESETS = {
         default: {
-          qpQueries: ["Arijit Singh", "Shreya Ghoshal", "Atif Aslam", "Jubin Nautiyal"],
+          qpQueries: ["Arijit Singh", "Shreya Ghoshal", "Atif Aslam", "Jubin Nautiyal", "Vishal Mishra", "Anuv Jain"],
+          trendingQueries: [
+            "Gehra Hua", "Saiyaara", "Bairan", "Barbaad Jubin Nautiyal", "Tere Ishk Mein",
+            "Zamaana Lage", "Arz Kiya Hai Anuv Jain", "Sahiba Aditya Rikhari", "Dooron Dooron",
+            "Haseen Talwiinder", "Deewaniyat Vishal Mishra", "Aavan Jaavan", "Dhurandhar", "Khat Navjot Ahuja"
+          ],
+          trendingAlbumQueries: [
+            "Saiyaara", "Dhurandhar", "Metro In Dino", "Tere Ishk Mein", "Dhadak 2",
+            "Ek Deewane Ki Deewaniyat", "Chhaava", "Param Sundari", "WAR 2",
+            "Sunny Sanskari Ki Tulsi Kumari", "Stree 2", "Bipolar Navaan Sandhu",
+            "Bermuda Triangle Cheema Y", "Chapter IV Shubh"
+          ],
           s3Title: "Bollywood & Indian hits",
-          s3Queries: ["Pritam", "AR Rahman", "Vishal Mishra", "Darshan Raval"],
+          s3Queries: ["Pritam", "AR Rahman", "Vishal Mishra", "Darshan Raval", "Mithoon", "Sachin Jigar"],
+          bollywoodAlbumQueries: [
+            "Aashiqui 2", "Animal", "Yeh Jawaani Hai Deewani", "Rockstar", "Kabir Singh",
+            "Ae Dil Hai Mushkil", "Ek Villain", "Half Girlfriend", "Jawan", "Brahmastra",
+            "Pathaan", "Laila Majnu", "Tamasha", "Raanjhanaa", "Sanam Teri Kasam"
+          ],
+          punjabiTitle: "Punjabi & Indie Trending",
+          punjabiQueries: [
+            "Karan Aujla", "Shubh", "Diljit Dosanjh", "AP Dhillon",
+            "Talwiinder", "Cheema Y", "Navaan Sandhu", "Anuv Jain", "Aditya Rikhari"
+          ],
           s4Title: "Global favourites",
-          s4Queries: ["The Weeknd", "Dua Lipa", "Ed Sheeran", "Coldplay"],
+          s4Queries: ["The Weeknd", "Billie Eilish", "Sabrina Carpenter", "Bruno Mars", "Dua Lipa", "Coldplay", "Ed Sheeran"],
+          globalAlbumQueries: [
+            "After Hours", "Starboy", "Hit Me Hard and Soft", "Short n Sweet",
+            "Future Nostalgia", "Divide Ed Sheeran", "AM Arctic Monkeys",
+            "21 Adele", "SOS SZA", "Midnights Taylor Swift", "Unorthodox Jukebox"
+          ],
           g1: "rgba(22, 163, 74, 0.30)",
           g2: "rgba(16, 185, 129, 0.18)"
         },
         Relax: {
-          qpQueries: ["Hindi Lofi", "Prateek Kuhad", "Anuv Jain", "Acoustic Hindi"],
+          qpQueries: ["Hindi Lofi", "Prateek Kuhad", "Anuv Jain", "Acoustic Hindi", "Osho Jain"],
+          trendingQueries: ["Dooron Dooron", "Arz Kiya Hai", "Sahiba", "Dekha Hi Nahi Osho Jain", "Jo Tum Mere Ho", "Husn Anuv Jain"],
+          trendingAlbumQueries: ["Metro In Dino", "Laila Majnu", "Tamasha", "Rockstar", "Qala", "Aap Jaisa Koi"],
           s3Title: "Acoustic & Unplugged",
-          s3Queries: ["Unplugged Hindi", "Mohit Chauhan", "Armaan Malik"],
+          s3Queries: ["Unplugged Hindi", "Mohit Chauhan", "Armaan Malik", "Javed Ali", "Lucky Ali"],
+          bollywoodAlbumQueries: ["Barfi", "Lootera", "Dear Zindagi", "Wake Up Sid", "Ae Dil Hai Mushkil", "Love Aaj Kal"],
+          punjabiTitle: "Chill Indie & Lo-Fi",
+          punjabiQueries: ["Prateek Kuhad", "Anuv Jain", "Talwiinder", "Mitraz", "Zaeden", "When Chai Met Toast"],
           s4Title: "Calm evening vibes",
-          s4Queries: ["Cigarettes After Sex", "Lana Del Rey", "Billie Eilish"],
+          s4Queries: ["Cigarettes After Sex", "Lana Del Rey", "Billie Eilish", "Coldplay", "Frank Ocean"],
+          globalAlbumQueries: ["Hit Me Hard and Soft", "Born To Die", "Parachutes", "Folklore", "Blonde"],
           g1: "rgba(16, 185, 129, 0.28)",
           g2: "rgba(13, 148, 136, 0.20)"
         },
         Romance: {
-          qpQueries: ["Arijit Singh", "Shreya Ghoshal", "Atif Aslam", "KK"],
+          qpQueries: ["Arijit Singh", "Shreya Ghoshal", "Atif Aslam", "KK", "Jubin Nautiyal"],
+          trendingQueries: ["Saiyaara", "Gehra Hua", "Tere Ishk Mein", "Barbaad", "Deewaniyat", "Tum Ho Toh", "Sahiba"],
+          trendingAlbumQueries: ["Saiyaara", "Tere Ishk Mein", "Dhadak 2", "Ek Deewane Ki Deewaniyat", "Param Sundari", "Aashiqui 2"],
           s3Title: "Bollywood love stories",
-          s3Queries: ["Sonu Nigam", "Palak Muchhal", "Sachet Tandon"],
+          s3Queries: ["Sonu Nigam", "Palak Muchhal", "Sachet Tandon", "Vishal Mishra", "Mithoon"],
+          bollywoodAlbumQueries: ["Aashiqui 2", "Kabir Singh", "Shershaah", "Sanam Teri Kasam", "Veer Zaara", "Kal Ho Naa Ho", "Raanjhanaa"],
+          punjabiTitle: "Punjabi & Indie Romance",
+          punjabiQueries: ["AP Dhillon", "Talwiinder", "Anuv Jain", "Harnoor", "Darshan Raval", "B Praak"],
           s4Title: "Global love songs",
-          s4Queries: ["Ed Sheeran", "John Legend", "Bruno Mars"],
+          s4Queries: ["Ed Sheeran", "John Legend", "Bruno Mars", "Taylor Swift", "Shawn Mendes"],
+          globalAlbumQueries: ["Divide Ed Sheeran", "Lover Taylor Swift", "21 Adele", "Unorthodox Jukebox", "After Hours"],
           g1: "rgba(34, 197, 94, 0.26)",
           g2: "rgba(5, 150, 105, 0.22)"
         },
         Energise: {
-          qpQueries: ["AP Dhillon", "Diljit Dosanjh", "Karan Aujla", "Badshah"],
+          qpQueries: ["AP Dhillon", "Diljit Dosanjh", "Karan Aujla", "Badshah", "Shubh"],
+          trendingQueries: ["Dhurandhar Title Track", "Aavan Jaavan", "Laal Pari", "Shararat", "Ashke Karan Aujla", "Moves Shubh", "Jackpot Cheema Y"],
+          trendingAlbumQueries: ["Dhurandhar", "WAR 2", "Chapter IV Shubh", "Bipolar Navaan Sandhu", "Bermuda Triangle Cheema Y", "GLORY Yo Yo Honey Singh"],
           s3Title: "High energy desi beats",
-          s3Queries: ["Yo Yo Honey Singh", "Raftaar", "Divine"],
+          s3Queries: ["Yo Yo Honey Singh", "Raftaar", "Divine", "Hanumankind", "KRSNA"],
+          bollywoodAlbumQueries: ["Jawan", "Pathaan", "Animal", "War", "Gully Boy", "Dhoom 2"],
+          punjabiTitle: "Punjabi Bangers 2026",
+          punjabiQueries: ["Karan Aujla", "Shubh", "Diljit Dosanjh", "Sidhu Moose Wala", "Cheema Y", "Arjan Dhillon"],
           s4Title: "Upbeat global anthems",
-          s4Queries: ["Imagine Dragons", "Dua Lipa", "David Guetta"],
+          s4Queries: ["Imagine Dragons", "Dua Lipa", "David Guetta", "The Weeknd", "Calvin Harris"],
+          globalAlbumQueries: ["Future Nostalgia", "Evolve Imagine Dragons", "Starboy", "Dawn FM", "1989"],
           g1: "rgba(74, 222, 128, 0.28)",
           g2: "rgba(22, 163, 74, 0.22)"
         },
         "Feel good": {
-          qpQueries: ["Darshan Raval", "Jubin Nautiyal", "Amit Trivedi", "Sunidhi Chauhan"],
+          qpQueries: ["Darshan Raval", "Jubin Nautiyal", "Amit Trivedi", "Sunidhi Chauhan", "Shaan"],
+          trendingQueries: ["Bijuria", "Aavan Jaavan", "Zamaana Lage", "Chor Bazari Phir Se", "Kalyani", "Pardesiya"],
+          trendingAlbumQueries: ["Sunny Sanskari Ki Tulsi Kumari", "Param Sundari", "Metro In Dino", "Yeh Jawaani Hai Deewani", "Zindagi Na Milegi Dobara"],
           s3Title: "Happy Hindi hits",
-          s3Queries: ["Vishal Shekhar", "Shankar Ehsaan Loy", "Benny Dayal"],
+          s3Queries: ["Vishal Shekhar", "Shankar Ehsaan Loy", "Benny Dayal", "Pritam", "Mohit Chauhan"],
+          bollywoodAlbumQueries: ["Yeh Jawaani Hai Deewani", "Jab We Met", "Dil Chahta Hai", "Queen", "3 Idiots", "Chhichhore"],
+          punjabiTitle: "Upbeat Indie & Punjabi",
+          punjabiQueries: ["Diljit Dosanjh", "Guru Randhawa", "Harrdy Sandhu", "Ritviz", "Prateek Kuhad"],
           s4Title: "Sunshine pop",
-          s4Queries: ["Bruno Mars", "Coldplay", "Harry Styles"],
+          s4Queries: ["Bruno Mars", "Coldplay", "Harry Styles", "Sabrina Carpenter", "Dua Lipa"],
+          globalAlbumQueries: ["Short n Sweet", "Fine Line", "Future Nostalgia", "Music of the Spheres", "24K Magic"],
           g1: "rgba(132, 204, 22, 0.24)",
           g2: "rgba(34, 197, 94, 0.22)"
         },
         Workout: {
-          qpQueries: ["Sidhu Moose Wala", "Karan Aujla", "Divine", "Shubh"],
+          qpQueries: ["Sidhu Moose Wala", "Karan Aujla", "Divine", "Shubh", "Hanumankind"],
+          trendingQueries: ["Dhurandhar", "Moves Shubh", "Bounce Shubh", "5-7 Karan Aujla", "Dealer Diljit Dosanjh", "Barota Sidhu Moose Wala"],
+          trendingAlbumQueries: ["Chapter IV Shubh", "Bipolar Navaan Sandhu", "Moosetape", "Still Rollin", "Dhurandhar", "Animal"],
           s3Title: "Desi gym motivation",
-          s3Queries: ["KR$NA", "Seedhe Maut", "Badshah"],
+          s3Queries: ["KR$NA", "Seedhe Maut", "Badshah", "Raftaar", "Yo Yo Honey Singh"],
+          bollywoodAlbumQueries: ["Bhaag Milkha Bhaag", "Sultan", "Dangal", "Gully Boy", "Animal", "Jawan"],
+          punjabiTitle: "Heavy Bass Punjabi",
+          punjabiQueries: ["Sidhu Moose Wala", "Shubh", "Karan Aujla", "Prem Dhillon", "Parmish Verma", "Wazir Patar"],
           s4Title: "Power workout mix",
-          s4Queries: ["Eminem", "Travis Scott", "Drake"],
+          s4Queries: ["Eminem", "Travis Scott", "Drake", "Kendrick Lamar", "Metro Boomin"],
+          globalAlbumQueries: ["Utopia Travis Scott", "The Eminem Show", "Astroworld", "Heroes and Villains", "DAMN"],
           g1: "rgba(34, 197, 94, 0.34)",
           g2: "rgba(21, 128, 61, 0.24)"
         },
         Focus: {
-          qpQueries: ["Piano Instrumental", "Study Lofi", "Hans Zimmer", "Flute Instrumental"],
+          qpQueries: ["Piano Instrumental", "Study Lofi", "Hans Zimmer", "Flute Instrumental", "AR Rahman Instrumental"],
+          trendingQueries: ["Lofi Chill Beats", "Bollywood Lofi", "Piano Relaxing", "Interstellar Hans Zimmer", "Acoustic Guitar"],
+          trendingAlbumQueries: ["Interstellar", "Inception", "Rockstar", "Tamasha", "Bombay AR Rahman"],
           s3Title: "Ambient & Lo-Fi focus",
-          s3Queries: ["Lofi Beats", "Chillhop", "Acoustic Guitar"],
+          s3Queries: ["Lofi Beats", "Chillhop", "Acoustic Guitar", "Bollywood Lofi", "Sitar Instrumental"],
+          bollywoodAlbumQueries: ["Barfi", "Lootera", "Swades", "Lagaan", "Taare Zameen Par"],
+          punjabiTitle: "Soft Acoustic & Instrumental",
+          punjabiQueries: ["Hindi Unplugged", "Instrumental Love", "Flute Music", "Violin Covers"],
           s4Title: "Deep concentration",
-          s4Queries: ["Ludovico Einaudi", "Max Richter", "Yiruma"],
+          s4Queries: ["Ludovico Einaudi", "Max Richter", "Yiruma", "Hans Zimmer", "Olafur Arnalds"],
+          globalAlbumQueries: ["In A Time Lapse", "Interstellar", "First Love Yiruma", "Sleep Max Richter"],
           g1: "rgba(6, 95, 70, 0.34)",
           g2: "rgba(15, 118, 110, 0.22)"
         },
         Party: {
-          qpQueries: ["Neha Kakkar", "Badshah", "Diljit Dosanjh", "Guru Randhawa"],
+          qpQueries: ["Neha Kakkar", "Badshah", "Diljit Dosanjh", "Guru Randhawa", "Yo Yo Honey Singh"],
+          trendingQueries: ["Laal Pari", "Bijuria", "Shararat", "MANIAC Honey Singh", "Gori Hai Kalaiyan", "Aavan Jaavan", "Wakhra Swag"],
+          trendingAlbumQueries: ["GLORY Yo Yo Honey Singh", "Stree 2", "Housefull 5", "Sunny Sanskari Ki Tulsi Kumari", "Yeh Jawaani Hai Deewani"],
           s3Title: "Club bangers India",
-          s3Queries: ["Mika Singh", "Yo Yo Honey Singh", "Harrdy Sandhu"],
+          s3Queries: ["Mika Singh", "Yo Yo Honey Singh", "Harrdy Sandhu", "Badshah", "Tanishk Bagchi"],
+          bollywoodAlbumQueries: ["Cocktail", "Yeh Jawaani Hai Deewani", "Student of the Year", "Badrinath Ki Dulhania", "Simmba"],
+          punjabiTitle: "Punjabi Dancefloor",
+          punjabiQueries: ["Diljit Dosanjh", "Karan Aujla", "Guru Randhawa", "AP Dhillon", "Mankirt Aulakh", "Sukha"],
           s4Title: "Dancefloor global",
-          s4Queries: ["Calvin Harris", "Martin Garrix", "Avicii"],
+          s4Queries: ["Calvin Harris", "Martin Garrix", "Avicii", "David Guetta", "Dua Lipa"],
+          globalAlbumQueries: ["True Avicii", "Future Nostalgia", "Motion Calvin Harris", "Random Access Memories"],
           g1: "rgba(52, 211, 153, 0.30)",
           g2: "rgba(22, 163, 74, 0.24)"
         },
         Sad: {
-          qpQueries: ["B Praak", "Vishal Mishra", "Arijit Singh", "Jubin Nautiyal"],
+          qpQueries: ["B Praak", "Vishal Mishra", "Arijit Singh", "Jubin Nautiyal", "Atif Aslam"],
+          trendingQueries: ["Barbaad", "Saiyaara", "Tere Ishk Mein", "Dhun Saiyaara", "Duniya Alag", "Qayde Se", "Aawaara Angaara"],
+          trendingAlbumQueries: ["Saiyaara", "Tere Ishk Mein", "Dhadak 2", "Aashiqui 2", "Kabir Singh", "Ek Villain"],
           s3Title: "Heartbreak melodies",
-          s3Queries: ["Atif Aslam", "KK", "Ankit Tiwari"],
+          s3Queries: ["Atif Aslam", "KK", "Ankit Tiwari", "Mithoon", "Darshan Raval"],
+          bollywoodAlbumQueries: ["Aashiqui 2", "Hamari Adhuri Kahani", "Ae Dil Hai Mushkil", "Sanam Teri Kasam", "Rockstar", "Half Girlfriend"],
+          punjabiTitle: "Emotional Punjabi & Indie",
+          punjabiQueries: ["B Praak", "Jaani", "Talwiinder", "Anuv Jain", "Harnoor", "Amrinder Gill"],
           s4Title: "Rainy night ballads",
-          s4Queries: ["Adele", "Billie Eilish", "Lewis Capaldi"],
+          s4Queries: ["Adele", "Billie Eilish", "Lewis Capaldi", "Olivia Rodrigo", "Joji"],
+          globalAlbumQueries: ["21 Adele", "30 Adele", "SOUR Olivia Rodrigo", "Hit Me Hard and Soft", "Nectar Joji"],
           g1: "rgba(20, 83, 45, 0.36)",
           g2: "rgba(17, 24, 39, 0.28)"
         },
         Commute: {
-          qpQueries: ["KK", "Mohit Chauhan", "AR Rahman", "Pritam"],
+          qpQueries: ["KK", "Mohit Chauhan", "AR Rahman", "Pritam", "Arijit Singh"],
+          trendingQueries: ["Gehra Hua", "Zamaana Lage", "Dooron Dooron", "Saiyaara", "Sahiba", "Haseen", "Tere Bina"],
+          trendingAlbumQueries: ["Metro In Dino", "Rockstar", "Yeh Jawaani Hai Deewani", "Dil Chahta Hai", "Zindagi Na Milegi Dobara", "Tamasha"],
           s3Title: "Long drive Bollywood",
-          s3Queries: ["Lucky Ali", "Amit Trivedi", "Shaan"],
+          s3Queries: ["Lucky Ali", "Amit Trivedi", "Shaan", "Sonu Nigam", "Vishal Shekhar"],
+          bollywoodAlbumQueries: ["Life in a Metro", "Jab We Met", "Love Aaj Kal", "Highway", "Anjaana Anjaani", "Barfi"],
+          punjabiTitle: "Night Drive Punjabi & Indie",
+          punjabiQueries: ["AP Dhillon", "Talwiinder", "Shubh", "Karan Aujla", "Anuv Jain", "Prateek Kuhad"],
           s4Title: "Cruising classics",
-          s4Queries: ["Post Malone", "Arctic Monkeys", "OneRepublic"],
+          s4Queries: ["Post Malone", "Arctic Monkeys", "OneRepublic", "The Weeknd", "Coldplay"],
+          globalAlbumQueries: ["AM Arctic Monkeys", "After Hours", "Hollywoods Bleeding", "A Head Full of Dreams"],
           g1: "rgba(16, 185, 129, 0.26)",
           g2: "rgba(22, 101, 52, 0.24)"
         }
@@ -2363,8 +2644,15 @@
         drawerTab: "lyrics", // "queue" | "lyrics" | "related"
         activeMood: "default",
         homeQuickPicks: [],
+        homeTrendingSongs: [],
+        homeTrendingAlbums: [],
         homeShelf3: [],
+        homeBollywoodAlbums: [],
+        homePunjabiIndie: [],
         homeShelf4: [],
+        homeGlobalAlbums: [],
+        activeAlbumTracks: [],
+        homeLoadGen: 0,
         searchResults: [],
         relatedTracks: [],
         likes: loadJson(STORAGE_LIKES, []),
@@ -2403,9 +2691,15 @@
       const toastBar = $("toastBar");
       const toastText = $("toastText");
       const quickPicksGrid = $("quickPicksGrid");
+      const trendingSongsRow = $("trendingSongsRow");
+      const trendingAlbumsRow = $("trendingAlbumsRow");
       const listenAgainRow = $("listenAgainRow");
       const shelf3Row = $("shelf3Row");
+      const bollywoodAlbumsRow = $("bollywoodAlbumsRow");
+      const punjabiIndieRow = $("punjabiIndieRow");
       const shelf4Row = $("shelf4Row");
+      const globalAlbumsRow = $("globalAlbumsRow");
+      const albumModal = $("albumModal");
       const topResultWrap = $("topResultWrap");
       const searchResultsList = $("searchResultsList");
       const libraryList = $("libraryList");
@@ -2570,6 +2864,33 @@
         return last ? (last.url || last.link || null) : null;
       }
 
+      const albumTracksCache = new Map(); // albumId -> Track[]
+
+      function mapSaavnSong(r) {
+        if (!r || !r.id) return null;
+        const streamUrl = pickMedia(r.downloadUrl, state.streamQuality);
+        const downloadUrl = pickMedia(r.downloadUrl, state.downloadQuality) || streamUrl;
+        if (!streamUrl) return null;
+        const primary = (r.artists && Array.isArray(r.artists.primary)) ? r.artists.primary : [];
+        const featured = (r.artists && Array.isArray(r.artists.featured)) ? r.artists.featured : [];
+        const allRaw = (r.artists && Array.isArray(r.artists.all)) ? r.artists.all : [];
+        const artists = primary.map((a) => decodeHtml(a && a.name)).filter(Boolean);
+        const allArtists = [...new Set([...primary, ...featured, ...allRaw].map((a) => decodeHtml(a && a.name)).filter(Boolean))];
+        const fallbackArtist = decodeHtml(r.primaryArtists || "Unknown Artist");
+        return {
+          id: String(r.id),
+          source: "saavn",
+          title: decodeHtml(r.name || r.title || "Unknown"),
+          artists: artists.length ? artists : [fallbackArtist],
+          allArtists,
+          album: decodeHtml((r.album && r.album.name) || r.album || ""),
+          duration: Number(r.duration) || 0,
+          artwork: pickMedia(r.image, "500x500"),
+          streamUrl,
+          downloadUrl
+        };
+      }
+
       async function searchSaavn(query, limit = 16) {
         const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
         for (const base of mirrors) {
@@ -2581,34 +2902,73 @@
             );
             const rawList = (json && json.data && json.data.results) || [];
             if (!Array.isArray(rawList) || !rawList.length) continue;
+            return rawList.map(mapSaavnSong).filter(Boolean);
+          } catch {}
+        }
+        return [];
+      }
+
+      async function searchSaavnAlbums(query, limit = 6) {
+        const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
+        for (const base of mirrors) {
+          try {
+            const json = await fetchJson(
+              `${base}/api/search/albums?query=${encodeURIComponent(query)}&limit=${limit}`,
+              {},
+              7500
+            );
+            const rawList = (json && json.data && json.data.results) || [];
+            if (!Array.isArray(rawList) || !rawList.length) continue;
 
             return rawList
-              .map((r) => {
-                const streamUrl = pickMedia(r.downloadUrl, state.streamQuality);
-                const downloadUrl = pickMedia(r.downloadUrl, state.downloadQuality) || streamUrl;
-                if (!streamUrl) return null;
-                const primary = (r.artists && Array.isArray(r.artists.primary)) ? r.artists.primary : [];
-                const featured = (r.artists && Array.isArray(r.artists.featured)) ? r.artists.featured : [];
-                const allRaw = (r.artists && Array.isArray(r.artists.all)) ? r.artists.all : [];
-                const artists = primary.map((a) => decodeHtml(a.name)).filter(Boolean);
-                const allArtists = [...new Set([...primary, ...featured, ...allRaw].map((a) => decodeHtml(a && a.name)).filter(Boolean))];
+              .map((a) => {
+                if (!a || !a.id) return null;
+                const primary = (a.artists && Array.isArray(a.artists.primary)) ? a.artists.primary : [];
+                const artists = primary.map((x) => decodeHtml(x && x.name)).filter(Boolean);
+                const artwork = pickMedia(a.image, "500x500");
                 return {
-                  id: String(r.id),
-                  source: "saavn",
-                  title: decodeHtml(r.name || "Unknown"),
-                  artists: artists.length ? artists : [decodeHtml(r.primaryArtists || "Unknown Artist")],
-                  allArtists,
-                  album: decodeHtml((r.album && r.album.name) || ""),
-                  duration: Number(r.duration) || 0,
-                  artwork: pickMedia(r.image, "500x500"),
-                  streamUrl,
-                  downloadUrl
+                  id: String(a.id),
+                  source: "saavn-album",
+                  name: decodeHtml(a.name || a.title || "Album"),
+                  artist: artists.length ? artists.join(", ") : decodeHtml(a.primaryArtists || a.description || "Various Artists"),
+                  year: String(a.year || ""),
+                  language: String(a.language || ""),
+                  artwork
                 };
               })
               .filter(Boolean);
           } catch {}
         }
         return [];
+      }
+
+      async function fetchSaavnAlbumTracks(album) {
+        if (!album || !album.id) return [];
+        const cacheKey = `${album.id}::${state.streamQuality}`;
+        if (albumTracksCache.has(cacheKey)) return albumTracksCache.get(cacheKey);
+
+        const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
+        for (const base of mirrors) {
+          try {
+            const json = await fetchJson(
+              `${base}/api/albums?id=${encodeURIComponent(album.id)}`,
+              {},
+              8000
+            );
+            const rawSongs = (json && json.data && Array.isArray(json.data.songs)) ? json.data.songs : [];
+            const mapped = rawSongs.map(mapSaavnSong).filter(Boolean);
+            if (mapped.length) {
+              albumTracksCache.set(cacheKey, mapped);
+              return mapped;
+            }
+          } catch {}
+        }
+
+        // Resilient fallback: search songs matching album title + artist so every album card is always playable
+        const fallbackQuery = `${album.name} ${album.artist && album.artist !== "Various Artists" ? album.artist.split(",")[0] : ""}`.trim();
+        const fallbackTracks = deduplicateTracks(await searchSaavn(fallbackQuery, 14));
+        if (fallbackTracks.length) albumTracksCache.set(cacheKey, fallbackTracks);
+        return fallbackTracks;
       }
 
       async function getPipedCandidates() {
@@ -2970,18 +3330,19 @@
 
       function renderSkeletons() {
         quickPicksGrid.innerHTML = "";
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 16; i++) {
           const d = document.createElement("div");
           d.className = "skeleton";
           d.style.height = "62px";
           quickPicksGrid.appendChild(d);
         }
-        [shelf3Row, shelf4Row].forEach((el) => {
+        [trendingSongsRow, trendingAlbumsRow, shelf3Row, bollywoodAlbumsRow, punjabiIndieRow, shelf4Row, globalAlbumsRow].forEach((el) => {
+          if (!el) return;
           el.innerHTML = "";
-          for (let i = 0; i < 6; i++) {
+          for (let i = 0; i < 7; i++) {
             const c = document.createElement("div");
             c.className = "ytm-card";
-            c.innerHTML = `<div class="skeleton" style="width:184px;height:184px;margin-bottom:10px;"></div><div class="skeleton" style="height:14px;width:75%;margin-bottom:6px;"></div><div class="skeleton" style="height:12px;width:55%;"></div>`;
+            c.innerHTML = `<div class="skeleton" style="width:100%;aspect-ratio:1/1;margin-bottom:10px;"></div><div class="skeleton" style="height:14px;width:75%;margin-bottom:6px;"></div><div class="skeleton" style="height:12px;width:55%;"></div>`;
             el.appendChild(c);
           }
         });
@@ -3002,6 +3363,8 @@
         const out = [];
         for (const t of tracks) {
           if (!t) continue;
+          // Filter out 20-60 minute YouTube compilation jukeboxes from Home shelves
+          if (t.source === "ytmusic" && t.duration > 720) continue;
           const k = trackKey(t);
           const base = normalizeBaseTitle(t.title);
           if (seenKeys.has(k)) continue;
@@ -3013,21 +3376,38 @@
         return out;
       }
 
-      async function fetchShelfTracks(query, limit) {
+      function deduplicateAlbums(albums) {
+        const seenIds = new Set();
+        const seenNames = new Set();
+        const out = [];
+        for (const a of albums) {
+          if (!a || !a.id) continue;
+          const base = normalizeBaseTitle(a.name);
+          if (seenIds.has(a.id)) continue;
+          if (base && seenNames.has(base)) continue;
+          seenIds.add(a.id);
+          if (base) seenNames.add(base);
+          out.push(a);
+        }
+        return out;
+      }
+
+      async function fetchShelfTracks(query, limit, preferDirectSaavn = false) {
         let tracks = [];
-        if (state.preferredSource === "ytmusic") {
-          tracks = await searchYouTubeMusic(query, limit);
-          if (!tracks.length) tracks = await searchSaavn(query, limit);
-        } else {
+        if (preferDirectSaavn || state.preferredSource === "saavn") {
           tracks = await searchSaavn(query, limit);
           if (!tracks.length) tracks = await searchYouTubeMusic(query, limit);
+        } else {
+          tracks = await searchYouTubeMusic(query, limit);
+          if (!tracks.length) tracks = await searchSaavn(query, limit);
         }
         return deduplicateTracks(tracks);
       }
 
-      async function fetchDiverseShelf(queries, totalLimit) {
-        const perQuery = Math.max(5, Math.ceil((totalLimit * 1.5) / queries.length));
-        const groups = await Promise.all(queries.map((q) => fetchShelfTracks(q, perQuery)));
+      async function fetchDiverseShelf(queries, totalLimit, preferDirectSaavn = false) {
+        if (!Array.isArray(queries) || !queries.length) return [];
+        const perQuery = Math.max(4, Math.ceil((totalLimit * 1.5) / queries.length));
+        const groups = await Promise.all(queries.map((q) => fetchShelfTracks(q, perQuery, preferDirectSaavn)));
         const interleaved = [];
         const maxLen = Math.max(0, ...groups.map((g) => g.length));
         for (let i = 0; i < maxLen; i++) {
@@ -3038,36 +3418,110 @@
         return deduplicateTracks(interleaved).slice(0, totalLimit);
       }
 
-      async function loadHomeMood(moodKey) {
+      async function fetchCuratedSongs(queries, totalLimit) {
+        if (!Array.isArray(queries) || !queries.length) return [];
+        const perQuery = queries.length >= 10 ? 3 : Math.max(4, Math.ceil((totalLimit * 1.5) / queries.length));
+        const groups = await Promise.all(queries.map((q) => searchSaavn(q, perQuery)));
+        const picked = [];
+        // First take the #1 clean official match for each trending query
+        for (const g of groups) {
+          const best = g.find((t) => !isFakeOrKaraokeMatch(t, t.title)) || g[0];
+          if (best) picked.push(best);
+        }
+        // Then fill any remaining slots by interleaving secondary matches
+        const maxLen = Math.max(0, ...groups.map((g) => g.length));
+        for (let i = 1; i < maxLen && picked.length < totalLimit * 2; i++) {
+          for (const g of groups) {
+            if (i < g.length && !isFakeOrKaraokeMatch(g[i], g[i].title)) picked.push(g[i]);
+          }
+        }
+        return deduplicateTracks(picked).slice(0, totalLimit);
+      }
+
+      async function fetchDiverseAlbums(queries, totalLimit) {
+        if (!Array.isArray(queries) || !queries.length) return [];
+        const perQuery = queries.length >= 10 ? 2 : 4;
+        const groups = await Promise.all(queries.map((q) => searchSaavnAlbums(q, perQuery)));
+        const picked = [];
+        for (const g of groups) {
+          if (g && g[0]) picked.push(g[0]);
+        }
+        for (let i = 1; i < perQuery; i++) {
+          for (const g of groups) {
+            if (g && i < g.length) picked.push(g[i]);
+          }
+        }
+        return deduplicateAlbums(picked).slice(0, totalLimit);
+      }
+
+      function loadHomeMood(moodKey) {
         const preset = MOOD_PRESETS[moodKey] || MOOD_PRESETS.default;
         state.activeMood = moodKey;
+        const gen = ++state.homeLoadGen;
         setAmbientColors(preset.g1, preset.g2);
 
         $("qpTitle").textContent = moodKey === "default" ? "Quick picks" : `${moodKey} picks`;
+        $("trendingSongsTitle").textContent = moodKey === "default" ? "Trending Now in India" : `Trending ${moodKey} Songs`;
+        $("trendingAlbumsTitle").textContent = moodKey === "default" ? "Trending Albums" : `${moodKey} Albums`;
         $("shelf3Title").textContent = preset.s3Title;
+        $("bollywoodAlbumsTitle").textContent = moodKey === "default" ? "Top Bollywood Albums" : `Featured ${moodKey} Soundtracks`;
+        $("punjabiIndieTitle").textContent = preset.punjabiTitle || "Punjabi & Indie Trending";
         $("shelf4Title").textContent = preset.s4Title;
+        $("globalAlbumsTitle").textContent = moodKey === "default" ? "Global Hit Albums" : `Global ${moodKey} Albums`;
 
         renderSkeletons();
         renderListenAgain();
 
-        const [qp, s3, s4] = await Promise.all([
-          fetchDiverseShelf(preset.qpQueries, 16),
-          fetchDiverseShelf(preset.s3Queries, 12),
-          fetchDiverseShelf(preset.s4Queries, 12)
-        ]);
+        // Load each shelf progressively & independently so Home renders fast without waiting on the slowest API
+        fetchDiverseShelf(preset.qpQueries, 24, false).then((qp) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeQuickPicks = qp;
+          renderQuickPicks();
+          renderListenAgain();
+          qp.slice(0, 2).forEach(prefetchTrackAudio);
+        });
 
-        if (state.activeMood !== moodKey) return;
-        state.homeQuickPicks = qp;
-        state.homeShelf3 = s3;
-        state.homeShelf4 = s4;
+        fetchCuratedSongs(preset.trendingQueries, 20).then((ts) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeTrendingSongs = ts;
+          renderCarousel(trendingSongsRow, ts, { showRank: true });
+        });
 
-        renderQuickPicks();
-        renderCarousel(shelf3Row, s3);
-        renderCarousel(shelf4Row, s4);
-        renderListenAgain();
+        fetchDiverseAlbums(preset.trendingAlbumQueries, 16).then((ta) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeTrendingAlbums = ta;
+          renderAlbumCarousel(trendingAlbumsRow, ta);
+        });
 
-        // Warm audio cache for first 2 YouTube Music tracks so first tap starts immediately
-        qp.slice(0, 2).forEach(prefetchTrackAudio);
+        fetchDiverseShelf(preset.s3Queries, 20, true).then((s3) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeShelf3 = s3;
+          renderCarousel(shelf3Row, s3);
+        });
+
+        fetchDiverseAlbums(preset.bollywoodAlbumQueries, 16).then((ba) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeBollywoodAlbums = ba;
+          renderAlbumCarousel(bollywoodAlbumsRow, ba);
+        });
+
+        fetchDiverseShelf(preset.punjabiQueries, 18, true).then((pi) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homePunjabiIndie = pi;
+          renderCarousel(punjabiIndieRow, pi);
+        });
+
+        fetchDiverseShelf(preset.s4Queries, 18, true).then((s4) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeShelf4 = s4;
+          renderCarousel(shelf4Row, s4);
+        });
+
+        fetchDiverseAlbums(preset.globalAlbumQueries, 14).then((ga) => {
+          if (gen !== state.homeLoadGen) return;
+          state.homeGlobalAlbums = ga;
+          renderAlbumCarousel(globalAlbumsRow, ga);
+        });
       }
 
       // ---------- UI Builders ----------
@@ -3253,19 +3707,25 @@
         quickPicksGrid.scrollLeft = prevScroll;
       }
 
-      function renderCarousel(container, tracks) {
+      function renderCarousel(container, tracks, opts = {}) {
         container.innerHTML = "";
         if (!tracks.length) {
           container.innerHTML = `<div class="empty-box">No tracks loaded for this shelf yet.</div>`;
           return;
         }
-        tracks.forEach((t) => {
+        tracks.forEach((t, idx) => {
           const card = document.createElement("div");
           card.className = "ytm-card";
 
           const art = document.createElement("div");
           art.className = "ytm-card-art";
           setImgInto(art, t.artwork, "♪", t.source === "ytmusic" ? t.id : "");
+          if (opts.showRank) {
+            const rank = document.createElement("div");
+            rank.className = "card-rank-badge";
+            rank.textContent = `#${idx + 1}`;
+            art.appendChild(rank);
+          }
           const fab = document.createElement("div");
           fab.className = "card-play-fab";
           fab.textContent = "▶";
@@ -3287,6 +3747,95 @@
         });
       }
 
+      async function playAlbumDirectly(album) {
+        unlockAudioForMobile();
+        showToast(`Loading album "${album.name}"…`, true);
+        const tracks = await fetchSaavnAlbumTracks(album);
+        if (!tracks.length) {
+          showToast(`Could not load tracks for "${album.name}".`);
+          return;
+        }
+        hideToast();
+        playFromList(tracks[0], tracks);
+      }
+
+      async function openAlbumModal(album) {
+        if (!album) return;
+        state.activeAlbumTracks = [];
+        setImgInto($("albumModalArt"), album.artwork, "♪");
+        $("albumModalTitle").textContent = album.name;
+        $("albumModalSub").textContent = `${album.artist}${album.year ? " · " + album.year : ""} · Loading songs…`;
+        $("albumModalTracks").innerHTML = `<div class="empty-box">Loading album tracklist…</div>`;
+        albumModal.classList.add("open");
+
+        const tracks = await fetchSaavnAlbumTracks(album);
+        if (!albumModal.classList.contains("open")) return;
+        state.activeAlbumTracks = tracks;
+        $("albumModalSub").textContent = `${album.artist}${album.year ? " · " + album.year : ""}${tracks.length ? " · " + tracks.length + " songs" : ""}`;
+        const listEl = $("albumModalTracks");
+        listEl.innerHTML = "";
+        if (!tracks.length) {
+          listEl.innerHTML = `<div class="empty-box">No playable tracks found for this album right now.</div>`;
+          return;
+        }
+        tracks.forEach((t, idx) => {
+          const row = buildTrackRow(t, tracks, () => {
+            albumModal.classList.remove("open");
+            playFromList(t, tracks);
+          });
+          const num = document.createElement("span");
+          num.className = "album-track-num";
+          num.textContent = String(idx + 1);
+          row.insertBefore(num, row.firstChild);
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderAlbumCarousel(container, albums) {
+        container.innerHTML = "";
+        if (!albums.length) {
+          container.innerHTML = `<div class="empty-box">No albums loaded for this shelf yet.</div>`;
+          return;
+        }
+        albums.forEach((alb) => {
+          const card = document.createElement("div");
+          card.className = "ytm-card";
+
+          const art = document.createElement("div");
+          art.className = "ytm-card-art";
+          setImgInto(art, alb.artwork, "♪");
+
+          const badge = document.createElement("div");
+          badge.className = "card-album-badge";
+          badge.textContent = alb.year ? `ALBUM · ${alb.year}` : "ALBUM";
+          art.appendChild(badge);
+
+          const fab = document.createElement("div");
+          fab.className = "card-play-fab";
+          fab.textContent = "▶";
+          fab.title = "Play album";
+          fab.addEventListener("click", (e) => {
+            e.stopPropagation();
+            playAlbumDirectly(alb);
+          });
+          art.appendChild(fab);
+
+          const title = document.createElement("div");
+          title.className = "ytm-card-title";
+          title.textContent = alb.name;
+
+          const sub = document.createElement("div");
+          sub.className = "ytm-card-sub";
+          sub.textContent = alb.artist;
+
+          card.appendChild(art);
+          card.appendChild(title);
+          card.appendChild(sub);
+          card.addEventListener("click", () => openAlbumModal(alb));
+          container.appendChild(card);
+        });
+      }
+
       function renderListenAgain() {
         const shelf = $("listenAgainShelf");
         const pool = state.recent.length
@@ -3297,7 +3846,7 @@
           return;
         }
         shelf.style.display = "block";
-        renderCarousel(listenAgainRow, pool.slice(0, 12));
+        renderCarousel(listenAgainRow, pool.slice(0, 16));
       }
 
       function renderSidebarPlaylists() {
@@ -3773,6 +4322,23 @@
         renderListenAgain();
       }
 
+      function syncAndroidNotification(playingOverride) {
+        if (!window.MusicXAndroid || typeof window.MusicXAndroid.updateNowPlaying !== "function") return;
+        const t = currentTrack();
+        if (!t) return;
+        const isPlayingNow = typeof playingOverride === "boolean"
+          ? playingOverride
+          : (lastPlayBtnState === "playing");
+        try {
+          window.MusicXAndroid.updateNowPlaying(
+            t.title || "Music X",
+            (t.artists || []).join(", "),
+            upgradeArtworkUrl(t.artwork, t.source === "ytmusic" ? t.id : "") || "",
+            isPlayingNow
+          );
+        } catch {}
+      }
+
       function setPlayIcon(playing) {
         if (pauseVerifyTimer) { clearTimeout(pauseVerifyTimer); pauseVerifyTimer = null; }
         const nextState = playing ? "playing" : "paused";
@@ -3784,9 +4350,10 @@
           npPlayBtn.textContent = sym;
           npPlayBtn.classList.remove("loading");
         }
-        if ("mediaSession" in navigator) {
+        if (!window.MusicXAndroid && "mediaSession" in navigator) {
           try { navigator.mediaSession.playbackState = playing ? "playing" : "paused"; } catch {}
         }
+        syncAndroidNotification(Boolean(playing));
       }
 
       function setBufferingUI() {
@@ -3948,6 +4515,7 @@
                   renderPlayerUI();
                   updateNowPlayingTheme(track);
                   refreshVisibleLists();
+                  syncAndroidNotification(true);
                 }
                 npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Audio · Instant`;
                 updateMediaSession(track);
@@ -4018,6 +4586,10 @@
       }
 
       function updateMediaSession(track) {
+        if (window.MusicXAndroid) {
+          syncAndroidNotification();
+          return;
+        }
         if (!("mediaSession" in navigator)) return;
         try {
           navigator.mediaSession.metadata = new MediaMetadata({
@@ -4650,11 +5222,33 @@
       $("qpPlayAll").addEventListener("click", () => {
         if (state.homeQuickPicks.length) playFromList(state.homeQuickPicks[0], state.homeQuickPicks);
       });
+      $("trendingSongsPlayAll").addEventListener("click", () => {
+        if (state.homeTrendingSongs.length) playFromList(state.homeTrendingSongs[0], state.homeTrendingSongs);
+      });
       $("shelf3PlayAll").addEventListener("click", () => {
         if (state.homeShelf3.length) playFromList(state.homeShelf3[0], state.homeShelf3);
       });
+      $("punjabiIndiePlayAll").addEventListener("click", () => {
+        if (state.homePunjabiIndie.length) playFromList(state.homePunjabiIndie[0], state.homePunjabiIndie);
+      });
       $("shelf4PlayAll").addEventListener("click", () => {
         if (state.homeShelf4.length) playFromList(state.homeShelf4[0], state.homeShelf4);
+      });
+
+      $("closeAlbumModal").addEventListener("click", () => albumModal.classList.remove("open"));
+      albumModal.addEventListener("click", (e) => {
+        if (e.target === albumModal) albumModal.classList.remove("open");
+      });
+      $("albumModalPlayAll").addEventListener("click", () => {
+        if (!state.activeAlbumTracks.length) return;
+        albumModal.classList.remove("open");
+        playFromList(state.activeAlbumTracks[0], state.activeAlbumTracks);
+      });
+      $("albumModalShuffle").addEventListener("click", () => {
+        if (!state.activeAlbumTracks.length) return;
+        const shuffled = [...state.activeAlbumTracks].sort(() => Math.random() - 0.5);
+        albumModal.classList.remove("open");
+        playFromList(shuffled[0], shuffled);
       });
 
       $("libPlayAllBtn").addEventListener("click", () => {
@@ -4798,9 +5392,15 @@
           showToast("Direct download isn't available for this stream.", true);
           return;
         }
+        const safeFile = `${track.title.replace(/[^a-z0-9 _-]/gi, "") || "music-x-track"}.m4a`;
+        if (window.MusicXAndroid && typeof window.MusicXAndroid.downloadTrack === "function") {
+          window.MusicXAndroid.downloadTrack(url, safeFile);
+          showToast(`Downloading "${track.title}" to Music/Music X…`, true);
+          return;
+        }
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${track.title.replace(/[^a-z0-9 _-]/gi, "") || "music-x-track"}.m4a`;
+        a.download = safeFile;
         a.target = "_blank";
         a.rel = "noopener";
         a.click();
@@ -4923,6 +5523,7 @@
       $("streamQualitySelect").addEventListener("change", (e) => {
         state.streamQuality = e.target.value;
         ytStreamCache.clear();
+        albumTracksCache.clear();
         state.queue.forEach((t) => { if (t) delete t.resolvedDirectUrl; });
         persistUserSettings();
         showToast(`Streaming quality set to ${state.streamQuality}.`, true);
@@ -5023,7 +5624,8 @@
       });
       document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
-        if (settingsModal.classList.contains("open")) settingsModal.classList.remove("open");
+        if (albumModal.classList.contains("open")) albumModal.classList.remove("open");
+        else if (settingsModal.classList.contains("open")) settingsModal.classList.remove("open");
         else if (playlistModal.classList.contains("open")) playlistModal.classList.remove("open");
         else if (state.drawerOpen) openDrawer(false);
       });
@@ -5047,7 +5649,13 @@
           recent: state.recent,
           playlists: state.playlists
         };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const jsonStr = JSON.stringify(payload, null, 2);
+        if (window.MusicXAndroid && typeof window.MusicXAndroid.saveBackupFile === "function") {
+          window.MusicXAndroid.saveBackupFile(jsonStr, "music-x-library-backup.json");
+          showToast("Saving backup to Downloads/music-x-library-backup.json…", true);
+          return;
+        }
+        const blob = new Blob([jsonStr], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -5125,7 +5733,17 @@
         if (window.location.protocol === "file:") return;
         try {
           const cfg = await fetchJson(`./config.json?t=${Date.now()}`, {}, 4000);
-          if (cfg && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
+          if (window.MusicXAndroid && typeof window.MusicXAndroid.getLocalApiUrl === "function") {
+            CUSTOM_AUDIO_API = String(window.MusicXAndroid.getLocalApiUrl()).trim().replace(/\/$/, "");
+            for (let attempt = 0; attempt < 4; attempt++) {
+              try {
+                await fetchJson(`${CUSTOM_AUDIO_API}/health`, {}, 600);
+                break;
+              } catch {
+                await new Promise((r) => setTimeout(r, 250));
+              }
+            }
+          } else if (cfg && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
             CUSTOM_AUDIO_API = cfg.audioApi.trim().replace(/\/$/, "");
             // Warm up free cloud server in background so first song plays faster
             fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
@@ -5150,6 +5768,32 @@
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
+
+      // Native Android APK bridge (On-device NewPipeExtractor + Notification Controls + Back button)
+      if (window.MusicXAndroid && typeof window.MusicXAndroid.getLocalApiUrl === "function") {
+        CUSTOM_AUDIO_API = String(window.MusicXAndroid.getLocalApiUrl()).trim().replace(/\/$/, "");
+      }
+      window.__musicXAction = (action) => {
+        if (action === "play") {
+          if (state.playbackMode === "audio") audio.play().then(() => setPlayIcon(true)).catch(() => {});
+          else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo();
+        } else if (action === "pause") {
+          if (state.playbackMode === "audio") { audio.pause(); setPlayIcon(false); }
+          else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+        } else if (action === "next") {
+          playNext();
+        } else if (action === "prev") {
+          playPrev();
+        }
+      };
+      window.__musicXHandleBack = () => {
+        if (albumModal.classList.contains("open")) { albumModal.classList.remove("open"); return true; }
+        if (settingsModal.classList.contains("open")) { settingsModal.classList.remove("open"); return true; }
+        if (playlistModal.classList.contains("open")) { playlistModal.classList.remove("open"); return true; }
+        if (state.drawerOpen) { openDrawer(false); return true; }
+        if (state.view !== "home") { switchView("home"); return true; }
+        return false;
+      };
 
       // Boot Home Screen
       renderSidebarPlaylists();
