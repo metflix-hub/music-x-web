@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#020302" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Music X" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%23000000%22%2F%3E%3Cpath%20fill%3D%22%2302E200%22%20shape-rendering%3D%22crispEdges%22%20d%3D%22M12%2C47H14V45H16V43H24V17H30V15H38V13H46V11H52V47H50V49H48V51H40V49H36V43H38V41H40V39H48V23H40V25H32V27H28V51H26V53H24V55H16V53H12Z%22%2F%3E%3C%2Fsvg%3E" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
@@ -257,8 +261,8 @@
       position: sticky;
       top: 0;
       z-index: 25;
-      height: var(--topbar-h);
-      padding: 0 32px;
+      min-height: calc(var(--topbar-h) + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 32px 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1554,7 +1558,8 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 56px;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
       background: #080d0a;
       border-top: 1px solid var(--border);
       z-index: 55;
@@ -1722,7 +1727,7 @@
 
     /* Responsive Breakpoints (Tablet & Phone) */
     @media (max-width: 960px) {
-      .topbar { padding: 0 14px; }
+      .topbar { padding: env(safe-area-inset-top) 14px 0; }
       .page-inner { padding: 14px 14px 24px; }
       .np-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -1735,11 +1740,11 @@
 
     @media (max-width: 720px) {
       .sidebar { display: none; }
-      .main-wrap { margin-left: 0 !important; padding-bottom: 146px; }
+      .main-wrap { margin-left: 0 !important; padding-bottom: calc(146px + env(safe-area-inset-bottom)); }
       .mobile-logo-wrap { display: flex; }
       .mobile-bottom-nav { display: grid; }
       .ytm-player-bar {
-        bottom: 56px;
+        bottom: calc(56px + env(safe-area-inset-bottom));
         height: 64px;
         grid-template-columns: 1fr auto;
         padding: 0 12px;
@@ -2293,6 +2298,16 @@
         </div>
         <div class="set-row">
           <div class="set-row-info">
+            <div class="set-row-label">Ad-free direct audio only</div>
+            <div class="set-row-sub">Never fall back to the YouTube video player (zero ads, lock-screen safe)</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="adFreeOnlyToggle" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
             <div class="set-row-label">Smooth crossfade &amp; preload</div>
             <div class="set-row-sub">Pre-buffer next song &amp; smoothly blend track changes</div>
           </div>
@@ -2727,6 +2742,7 @@
         downloadQuality: savedSettings.downloadQuality || "320kbps",
         preferredSource: savedSettings.preferredSource || "ytmusic",
         youtubeAudioOnly: savedSettings.youtubeAudioOnly !== false,
+        adFreeOnly: savedSettings.adFreeOnly !== false,
         smoothTransitions: savedSettings.smoothTransitions !== false,
         autoPlaySearch: savedSettings.autoPlaySearch !== false,
         pauseHistory: Boolean(savedSettings.pauseHistory),
@@ -3229,9 +3245,9 @@
         }
       }
 
-      async function resolveYouTubeDirectAudio(videoId) {
+      async function resolveYouTubeDirectAudio(videoId, { skipCustomApi = false } = {}) {
         if (!videoId) return null;
-        if (CUSTOM_AUDIO_API) {
+        if (!skipCustomApi && CUSTOM_AUDIO_API) {
           const fmtParam = IS_IOS_SAFARI ? "m4a" : "opus";
           return `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(videoId)}?fmt=${fmtParam}`;
         }
@@ -3251,9 +3267,9 @@
 
           const racers = [];
 
-          pipedList.slice(0, 5).forEach((base) => {
+          pipedList.slice(0, 6).forEach((base) => {
             racers.push((async () => {
-              const data = await fetchJson(`${base}/streams/${encodeURIComponent(videoId)}`, {}, 2800);
+              const data = await fetchJson(`${base}/streams/${encodeURIComponent(videoId)}`, {}, 3600);
               const url = pickBestAudioStream(data && data.audioStreams);
               if (!url) throw new Error("No compatible Piped audio stream");
               lastGoodPiped = base;
@@ -3261,9 +3277,9 @@
             })());
           });
 
-          invList.slice(0, 3).forEach((base) => {
+          invList.slice(0, 4).forEach((base) => {
             racers.push((async () => {
-              const data = await fetchJson(`${base}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 2800);
+              const data = await fetchJson(`${base}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 3600);
               const formats = ((data && data.adaptiveFormats) || []).filter((f) =>
                 f && f.url && String(f.type || "").toLowerCase().startsWith("audio/")
               );
@@ -5133,7 +5149,9 @@
             // 1. If track already has a resolved/prefetched direct audio URL, try it instantaneously
             if (track.resolvedDirectUrl) {
               const cachedUrl = track.resolvedDirectUrl;
-              const ok = await tryDirectAudioUrl(cachedUrl, track, token, isNativeAndroid ? 11000 : 8500);
+              const isCloudCached = !isNativeAndroid && CUSTOM_AUDIO_API && cachedUrl.startsWith(CUSTOM_AUDIO_API);
+              const step1Timeout = isNativeAndroid ? 11000 : (isCloudCached ? 16000 : 8500);
+              const ok = await tryDirectAudioUrl(cachedUrl, track, token, step1Timeout);
               if (token !== state.playToken) return;
               if (ok) {
                 npOutputText.textContent = track.resolvedFromSaavn
@@ -5196,32 +5214,61 @@
               }
             }
 
-            // 4. On Web/iPhone: for YouTube-only tracks (Coke Studio, rare remixes, etc.), try Render / Piped / Invidious audio-only stream
-            if (!isNativeAndroid) {
-              const directAudio = await resolveYouTubeDirectAudio(track.id);
+            // 4a. On Web/iPhone: for YouTube-only tracks (Coke Studio, rare remixes, etc.), try cloud audio proxy with 16s cold-start headroom
+            if (!isNativeAndroid && CUSTOM_AUDIO_API) {
+              const cloudUrl = await resolveYouTubeDirectAudio(track.id, { skipCustomApi: false });
               if (token !== state.playToken) return;
-              if (directAudio && !failedUrls.has(directAudio)) {
-                const ok = await tryDirectAudioUrl(directAudio, track, token);
+              if (cloudUrl && !failedUrls.has(cloudUrl)) {
+                const ok = await tryDirectAudioUrl(cloudUrl, track, token, 16000);
                 if (token !== state.playToken) return;
                 if (ok) {
-                  track.resolvedDirectUrl = directAudio;
+                  track.resolvedDirectUrl = cloudUrl;
                   track.resolvedFromSaavn = false;
-                  track.downloadUrl = CUSTOM_AUDIO_API
-                    ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=m4a`
-                    : directAudio;
+                  track.downloadUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=m4a`;
                   npOutputText.textContent = "YouTube Direct Audio";
                   updateMediaSession(track);
                   loadLyricsAndRelated(track, token);
                   prefetchQueueAhead(idx);
                   return;
                 }
-                failedUrls.add(directAudio);
-                ytStreamCache.delete(track.id);
+                failedUrls.add(cloudUrl);
               }
+            }
+
+            // 4b. On Web/iPhone (and Android backup): race direct Piped + Invidious M4A/Opus mirrors before EVER touching the YouTube embed!
+            const mirrorAudio = await resolveYouTubeDirectAudio(track.id, { skipCustomApi: true });
+            if (token !== state.playToken) return;
+            if (mirrorAudio && !failedUrls.has(mirrorAudio)) {
+              const ok = await tryDirectAudioUrl(mirrorAudio, track, token, 10000);
+              if (token !== state.playToken) return;
+              if (ok) {
+                track.resolvedDirectUrl = mirrorAudio;
+                track.resolvedFromSaavn = false;
+                track.downloadUrl = mirrorAudio;
+                npOutputText.textContent = "Direct Audio · Mirror";
+                updateMediaSession(track);
+                loadLyricsAndRelated(track, token);
+                prefetchQueueAhead(idx);
+                return;
+              }
+              failedUrls.add(mirrorAudio);
+              ytStreamCache.delete(track.id);
+            }
+
+            // If user enabled "Ad-free direct audio only", never ambush with the YouTube video embed
+            if (state.adFreeOnly) {
+              stopAllPlayback(true);
+              isLoadingTrack = false;
+              npOutputText.textContent = "Ad-Free Stream Unavailable";
+              setPlayIcon(false);
+              showToast(`No ad-free audio stream found for "${track.title}". Tap another version or disable "Ad-free direct audio only" in Settings.`);
+              loadLyricsAndRelated(track, token);
+              prefetchQueueAhead(idx);
+              return;
             }
           }
 
-          // 4. Final fallback: persistent reused YouTube player
+          // 5. Final fallback: persistent reused YouTube player (only when Ad-free only is OFF or video mode is requested)
           npOutputText.textContent = "YouTube Player";
           await mountYouTubeEmbed(track, token);
           loadLyricsAndRelated(track, token);
@@ -5695,8 +5742,10 @@
           if (t && t.source === "ytmusic") {
             ytStreamCache.delete(t.id);
             t.resolvedDirectUrl = null;
-            mountYouTubeEmbed(t);
-            return;
+            if (!state.youtubeAudioOnly || !state.adFreeOnly) {
+              mountYouTubeEmbed(t);
+              return;
+            }
           }
           if (t) showToast(`Stream error on "${t.title}". Try another track.`);
           setPlayIcon(false);
@@ -6215,6 +6264,7 @@
           downloadQuality: state.downloadQuality,
           preferredSource: state.preferredSource,
           youtubeAudioOnly: state.youtubeAudioOnly,
+          adFreeOnly: state.adFreeOnly,
           smoothTransitions: state.smoothTransitions,
           autoPlaySearch: state.autoPlaySearch,
           pauseHistory: state.pauseHistory
@@ -6235,6 +6285,7 @@
         $("downloadQualitySelect").value = state.downloadQuality;
         $("preferredSourceSelect").value = state.preferredSource;
         $("ytAudioOnlyToggle").checked = state.youtubeAudioOnly;
+        $("adFreeOnlyToggle").checked = state.adFreeOnly;
         $("smoothTransitionsToggle").checked = state.smoothTransitions;
         $("autoPlaySearchToggle").checked = state.autoPlaySearch;
         $("pauseHistoryToggle").checked = state.pauseHistory;
@@ -6286,6 +6337,17 @@
           state.youtubeAudioOnly
             ? "YouTube audio-only streaming enabled."
             : "YouTube video embed mode enabled.",
+          true
+        );
+      });
+
+      $("adFreeOnlyToggle").addEventListener("change", (e) => {
+        state.adFreeOnly = e.target.checked;
+        persistUserSettings();
+        showToast(
+          state.adFreeOnly
+            ? "Ad-free direct audio only enabled (YouTube embed blocked)."
+            : "YouTube Player fallback allowed when direct streams fail.",
           true
         );
       });
@@ -6492,8 +6554,20 @@
           const cfg = await fetchJson(`./config.json?t=${Date.now()}`, {}, 4000);
           if (!window.MusicXAndroid && cfg && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
             CUSTOM_AUDIO_API = cfg.audioApi.trim().replace(/\/$/, "");
-            // Warm up free cloud server in background so first song plays faster
-            fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
+            // Warm up free cloud server & immediately re-warm when waking iPhone from sleep
+            let lastCloudPingTs = 0;
+            const pingCloudApi = (force = false) => {
+              if (document.hidden || !CUSTOM_AUDIO_API) return;
+              const now = Date.now();
+              if (!force && now - lastCloudPingTs < 3 * 60 * 1000) return;
+              lastCloudPingTs = now;
+              fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
+            };
+            pingCloudApi(true);
+            setInterval(() => pingCloudApi(false), 4 * 60 * 1000);
+            document.addEventListener("visibilitychange", () => {
+              if (!document.hidden) pingCloudApi(false);
+            });
           }
           if (Array.isArray(cfg.saavnMirrors) && cfg.saavnMirrors.length) {
             DEFAULT_SAAVN_MIRRORS = cfg.saavnMirrors.map((u) => String(u).replace(/\/$/, ""));

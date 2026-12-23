@@ -1,4 +1,4 @@
-const CACHE_NAME = "music-x-shell-v14";
+const CACHE_NAME = "music-x-shell-v16";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
