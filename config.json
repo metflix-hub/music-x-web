@@ -1,6 +1,6 @@
 {
   "appName": "Music X",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "saavnMirrors": [
     "https://saavn.sumit.co",
     "https://jiosaavn-api-privatecvc2.vercel.app"
@@ -8,7 +8,12 @@
   "pipedMirrors": [
     "https://pipedapi.kavin.rocks",
     "https://api.piped.private.coffee",
-    "https://pipedapi.adminforge.de"
+    "https://pipedapi.ducks.party",
+    "https://pipedapi.adminforge.de",
+    "https://pipedapi.r4fo.com",
+    "https://api.piped.yt",
+    "https://pipedapi.tokhmi.xyz",
+    "https://pipedapi.moomoo.me"
   ],
   "invidiousMirrors": [
     "https://inv.nadeko.net",

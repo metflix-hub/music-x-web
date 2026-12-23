@@ -1736,6 +1736,26 @@
         <div class="set-title">Playback</div>
         <div class="set-row">
           <div class="set-row-info">
+            <div class="set-row-label">Preferred catalog</div>
+            <div class="set-row-sub">Choose which library appears first in Home &amp; Search</div>
+          </div>
+          <select id="preferredSourceSelect" class="set-select">
+            <option value="ytmusic">YouTube Music First</option>
+            <option value="saavn">JioSaavn First</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
+            <div class="set-row-label">YouTube audio-only mode</div>
+            <div class="set-row-sub">Stream audio-only (AAC/M4A) for faster start &amp; lower data</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="ytAudioOnlyToggle" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
             <div class="set-row-label">Auto-play on search</div>
             <div class="set-row-sub">Start playing the top result right away</div>
           </div>
@@ -1829,7 +1849,12 @@
       let DEFAULT_PIPED_INSTANCES = [
         "https://pipedapi.kavin.rocks",
         "https://api.piped.private.coffee",
-        "https://pipedapi.adminforge.de"
+        "https://pipedapi.ducks.party",
+        "https://pipedapi.adminforge.de",
+        "https://pipedapi.r4fo.com",
+        "https://api.piped.yt",
+        "https://pipedapi.tokhmi.xyz",
+        "https://pipedapi.moomoo.me"
       ];
 
       const MOOD_PRESETS = {
@@ -1927,12 +1952,58 @@
 
       const audio = new Audio();
       audio.preload = "auto";
+      audio.playsInline = true;
+
+      // Tiny silent WAV used synchronously on mobile tap so iOS Safari keeps autoplay unlocked across async fetches
+      const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      const IS_IOS_SAFARI = /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+        (/Safari/i.test(navigator.userAgent) && !/Chrome|CriOS|FxiOS|Android/i.test(navigator.userAgent));
+      let audioGestureUnlocked = false;
+      let isUnlockingAudio = false;
+
+      function unlockAudioForMobile() {
+        if (audioGestureUnlocked) return;
+        try {
+          if (!audio.src || audio.paused) {
+            isUnlockingAudio = true;
+            audio.muted = true;
+            audio.src = SILENT_WAV;
+            const p = audio.play();
+            if (p && typeof p.then === "function") {
+              p.then(() => {
+                audioGestureUnlocked = true;
+                if (audio.src === SILENT_WAV) {
+                  audio.pause();
+                }
+                audio.muted = false;
+                isUnlockingAudio = false;
+              }).catch(() => {
+                audio.muted = false;
+                isUnlockingAudio = false;
+              });
+            } else {
+              audio.muted = false;
+              isUnlockingAudio = false;
+            }
+          } else {
+            audioGestureUnlocked = true;
+          }
+        } catch {
+          audio.muted = false;
+          isUnlockingAudio = false;
+        }
+      }
 
       let ytPlayer = null;
       let ytApiLoading = false;
       let ytApiReady = false;
       let ytPollTimer = null;
+      let dynamicPipedCache = null;
       let dynamicInvidiousCache = null;
+      let lastGoodPiped = null;
+      let lastGoodInvidious = null;
+      const ytStreamCache = new Map(); // videoId -> { url, ts }
+      const ytInflightResolve = new Map(); // videoId -> Promise<string|null>
 
       const savedSettings = loadJson(STORAGE_SETTINGS, {});
 
@@ -1968,6 +2039,8 @@
         spotifyToken: "",
         streamQuality: savedSettings.streamQuality || "320kbps",
         downloadQuality: savedSettings.downloadQuality || "320kbps",
+        preferredSource: savedSettings.preferredSource || "ytmusic",
+        youtubeAudioOnly: savedSettings.youtubeAudioOnly !== false,
         autoPlaySearch: savedSettings.autoPlaySearch !== false,
         pauseHistory: Boolean(savedSettings.pauseHistory),
         sleepTimerEnd: 0
@@ -2157,13 +2230,38 @@
         return [];
       }
 
+      async function getPipedCandidates() {
+        const list = [];
+        if (lastGoodPiped) list.push(lastGoodPiped);
+        if (state.ytApiUrl && state.ytApiUrl.includes("piped")) list.push(state.ytApiUrl);
+        if (dynamicPipedCache === null) {
+          dynamicPipedCache = [];
+          try {
+            const data = await fetchJson("https://piped-instances.kavin.rocks/", {}, 2400);
+            if (Array.isArray(data)) {
+              for (const it of data) {
+                if (it && it.api_url && String(it.api_url).startsWith("https://")) {
+                  dynamicPipedCache.push(String(it.api_url).replace(/\/$/, ""));
+                  if (dynamicPipedCache.length >= 6) break;
+                }
+              }
+            }
+          } catch {}
+        }
+        for (const u of [...DEFAULT_PIPED_INSTANCES, ...dynamicPipedCache]) {
+          if (!list.includes(u)) list.push(u);
+        }
+        return list;
+      }
+
       async function getInvidiousCandidates() {
         const list = [];
-        if (state.ytApiUrl) list.push(state.ytApiUrl);
+        if (lastGoodInvidious) list.push(lastGoodInvidious);
+        if (state.ytApiUrl && !state.ytApiUrl.includes("piped")) list.push(state.ytApiUrl);
         if (dynamicInvidiousCache === null) {
           dynamicInvidiousCache = [];
           try {
-            const data = await fetchJson("https://api.invidious.io/instances.json?sort_by=health", {}, 4500);
+            const data = await fetchJson("https://api.invidious.io/instances.json?sort_by=health", {}, 2400);
             if (Array.isArray(data)) {
               for (const entry of data) {
                 const info = entry && entry[1];
@@ -2181,95 +2279,161 @@
         return list;
       }
 
-      async function searchYouTubeMusic(query, limit = 10) {
-        const pipedList = state.ytApiUrl && state.ytApiUrl.includes("piped")
-          ? [state.ytApiUrl, ...DEFAULT_PIPED_INSTANCES]
-          : DEFAULT_PIPED_INSTANCES;
+      function pickBestAudioStream(streams) {
+        if (!Array.isArray(streams) || !streams.length) return null;
+        const valid = streams.filter((s) => s && s.url && !s.videoOnly);
+        if (!valid.length) return null;
 
-        const pipedAttempts = pipedList.map(async (base) => {
-          const data = await fetchJson(`${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`, {}, 2800);
-          const items = (data && Array.isArray(data.items)) ? data.items : [];
-          const parsed = items
-            .slice(0, limit)
-            .map((it) => {
-              const m = String(it.url || "").match(/v=([a-zA-Z0-9_-]{11})/);
-              const id = m ? m[1] : null;
-              if (!id) return null;
-              return {
-                id,
+        const isMp4 = (s) => {
+          const mt = String(s.mimeType || s.type || "").toLowerCase();
+          const fmt = String(s.format || "").toLowerCase();
+          return mt.includes("mp4") || mt.includes("m4a") || mt.includes("aac") || fmt.includes("m4a");
+        };
+
+        // iPhone / Safari cannot play audio/webm (Opus) in HTML5 <audio> — strictly require MP4/AAC
+        const mp4Only = valid.filter(isMp4);
+        const pool = IS_IOS_SAFARI ? mp4Only : (mp4Only.length ? mp4Only : valid);
+        if (!pool.length) return null;
+
+        const targetBps = state.streamQuality === "96kbps" ? 68000 : (state.streamQuality === "160kbps" ? 132000 : 320000);
+        const sorted = [...pool].sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
+
+        if (state.streamQuality === "320kbps") return sorted[0].url;
+        const under = sorted.find((s) => Number(s.bitrate || 0) <= targetBps);
+        return (under || sorted[sorted.length - 1]).url;
+      }
+
+      async function searchYouTubeMusic(query, limit = 12) {
+        const [pipedList, invList] = await Promise.all([
+          getPipedCandidates(),
+          getInvidiousCandidates()
+        ]);
+
+        const attempts = [];
+
+        pipedList.slice(0, 5).forEach((base) => {
+          attempts.push((async () => {
+            const data = await fetchJson(`${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`, {}, 2600);
+            const items = (data && Array.isArray(data.items)) ? data.items : [];
+            const parsed = items
+              .slice(0, limit)
+              .map((it) => {
+                const m = String(it.url || "").match(/v=([a-zA-Z0-9_-]{11})/);
+                const id = m ? m[1] : null;
+                if (!id) return null;
+                return {
+                  id,
+                  source: "ytmusic",
+                  title: it.title || "YouTube Music Track",
+                  artists: [String(it.uploaderName || "YouTube Music").replace(/ - Topic$/i, "")],
+                  album: "YouTube Music",
+                  duration: Number(it.duration) || 0,
+                  artwork: it.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                  streamUrl: null
+                };
+              })
+              .filter(Boolean);
+            if (!parsed.length) throw new Error("Empty Piped");
+            lastGoodPiped = base;
+            return parsed;
+          })());
+        });
+
+        invList.slice(0, 3).forEach((base) => {
+          attempts.push((async () => {
+            const items = await fetchJson(
+              `${base}/api/v1/search?q=${encodeURIComponent(query + " song")}&type=video`,
+              {},
+              2600
+            );
+            if (!Array.isArray(items) || !items.length) throw new Error("Empty Inv");
+            lastGoodInvidious = base;
+            return items
+              .filter((it) => it && it.videoId)
+              .slice(0, limit)
+              .map((it) => ({
+                id: String(it.videoId),
                 source: "ytmusic",
-                title: it.title || "YouTube Music Track",
-                artists: [it.uploaderName || "YouTube Music"],
+                title: it.title || "YouTube Track",
+                artists: [String(it.author || "YouTube").replace(/ - Topic$/i, "")],
                 album: "YouTube Music",
-                duration: Number(it.duration) || 0,
-                artwork: it.thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                duration: Number(it.lengthSeconds) || 0,
+                artwork:
+                  (Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url) ||
+                  `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
                 streamUrl: null
-              };
-            })
-            .filter(Boolean);
-          if (!parsed.length) throw new Error("Empty Piped");
-          return parsed;
+              }));
+          })());
         });
 
         try {
-          return await Promise.any(pipedAttempts);
-        } catch {}
-
-        const invList = await getInvidiousCandidates();
-        const invAttempts = invList.slice(0, 3).map(async (base) => {
-          const items = await fetchJson(
-            `${base}/api/v1/search?q=${encodeURIComponent(query + " song")}&type=video`,
-            {},
-            2800
-          );
-          if (!Array.isArray(items) || !items.length) throw new Error("Empty Inv");
-          return items
-            .filter((it) => it && it.videoId)
-            .slice(0, limit)
-            .map((it) => ({
-              id: String(it.videoId),
-              source: "ytmusic",
-              title: it.title || "YouTube Track",
-              artists: [it.author || "YouTube"],
-              album: "YouTube Music",
-              duration: Number(it.lengthSeconds) || 0,
-              artwork:
-                (Array.isArray(it.videoThumbnails) && it.videoThumbnails[0] && it.videoThumbnails[0].url) ||
-                `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
-              streamUrl: null
-            }));
-        });
-
-        try {
-          return await Promise.any(invAttempts);
+          return await Promise.any(attempts);
         } catch {
           return [];
         }
       }
 
       async function resolveYouTubeDirectAudio(videoId) {
-        for (const base of DEFAULT_PIPED_INSTANCES) {
-          try {
-            const data = await fetchJson(`${base}/streams/${encodeURIComponent(videoId)}`, {}, 5500);
-            const audioStreams = (data && Array.isArray(data.audioStreams)) ? data.audioStreams : [];
-            const best = audioStreams
-              .filter((s) => s && s.url && !s.videoOnly)
-              .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
-            if (best && best.url) return best.url;
-          } catch {}
+        if (!videoId) return null;
+        const cached = ytStreamCache.get(videoId);
+        if (cached && Date.now() - cached.ts < 25 * 60 * 1000) {
+          return cached.url;
         }
-        const invList = await getInvidiousCandidates();
-        for (const base of invList.slice(0, 3)) {
-          try {
-            const data = await fetchJson(`${base}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 5500);
-            const formats = (data && Array.isArray(data.adaptiveFormats)) ? data.adaptiveFormats : [];
-            const audioFmt = formats
-              .filter((f) => f && f.url && String(f.type || "").startsWith("audio/"))
-              .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))[0];
-            if (audioFmt && audioFmt.url) return audioFmt.url;
-          } catch {}
+        if (ytInflightResolve.has(videoId)) {
+          return ytInflightResolve.get(videoId);
         }
-        return null;
+
+        const promise = (async () => {
+          const [pipedList, invList] = await Promise.all([
+            getPipedCandidates(),
+            getInvidiousCandidates()
+          ]);
+
+          const racers = [];
+
+          pipedList.slice(0, 5).forEach((base) => {
+            racers.push((async () => {
+              const data = await fetchJson(`${base}/streams/${encodeURIComponent(videoId)}`, {}, 2800);
+              const url = pickBestAudioStream(data && data.audioStreams);
+              if (!url) throw new Error("No compatible Piped audio stream");
+              lastGoodPiped = base;
+              return url;
+            })());
+          });
+
+          invList.slice(0, 3).forEach((base) => {
+            racers.push((async () => {
+              const data = await fetchJson(`${base}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 2800);
+              const formats = ((data && data.adaptiveFormats) || []).filter((f) =>
+                f && f.url && String(f.type || "").toLowerCase().startsWith("audio/")
+              );
+              const url = pickBestAudioStream(formats);
+              if (!url) throw new Error("No compatible Invidious audio stream");
+              lastGoodInvidious = base;
+              return url;
+            })());
+          });
+
+          try {
+            const bestUrl = await Promise.any(racers);
+            ytStreamCache.set(videoId, { url: bestUrl, ts: Date.now() });
+            return bestUrl;
+          } catch {
+            return null;
+          } finally {
+            ytInflightResolve.delete(videoId);
+          }
+        })();
+
+        ytInflightResolve.set(videoId, promise);
+        return promise;
+      }
+
+      function prefetchTrackAudio(track) {
+        if (!track || track.source !== "ytmusic" || track.isPlaylist || track.streamUrl) return;
+        resolveYouTubeDirectAudio(track.id).then((url) => {
+          if (url) track.streamUrl = url;
+        }).catch(() => {});
       }
 
       async function searchSpotifyApi(query) {
@@ -2414,8 +2578,14 @@
       }
 
       async function fetchShelfTracks(query, limit) {
-        let tracks = await searchSaavn(query, limit);
-        if (!tracks.length) tracks = await searchYouTubeMusic(query, limit);
+        let tracks = [];
+        if (state.preferredSource === "ytmusic") {
+          tracks = await searchYouTubeMusic(query, limit);
+          if (!tracks.length) tracks = await searchSaavn(query, limit);
+        } else {
+          tracks = await searchSaavn(query, limit);
+          if (!tracks.length) tracks = await searchYouTubeMusic(query, limit);
+        }
         return deduplicateTracks(tracks);
       }
 
@@ -2459,6 +2629,9 @@
         renderCarousel(shelf3Row, s3);
         renderCarousel(shelf4Row, s4);
         renderListenAgain();
+
+        // Warm audio cache for first 2 YouTube Music tracks so first tap starts immediately
+        qp.slice(0, 2).forEach(prefetchTrackAudio);
       }
 
       // ---------- UI Builders ----------
@@ -2777,42 +2950,61 @@
         stageArtBox.style.display = "none";
         stageEmbedBox.className = "stage-embed-box show yt-ratio";
         stageEmbedBox.style.height = "";
-        stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
         renderStageActions(track);
 
         if (window.location.protocol === "file:") {
           const iframe = document.createElement("iframe");
           iframe.src = track.isPlaylist
             ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(track.id)}&autoplay=1`
-            : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(track.id)}?autoplay=1&rel=0`;
+            : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(track.id)}?autoplay=1&playsinline=1&rel=0`;
           iframe.allow = "autoplay; encrypted-media; picture-in-picture";
           iframe.allowFullscreen = true;
           stageEmbedBox.innerHTML = "";
           stageEmbedBox.appendChild(iframe);
           setPlayIcon(true);
-          showToast('Playing via YouTube embed. If blocked on local file://, tap "Match 320k Audio" below the player.', true);
           return;
         }
 
         await ensureYouTubeIframeApi();
-        const playerVars = { autoplay: 1, playsinline: 1, rel: 0 };
-        if (track.isPlaylist) {
-          playerVars.listType = "playlist";
-          playerVars.list = track.id;
-        }
-        ytPlayer = new window.YT.Player("ytEmbedTarget", {
-          videoId: track.isPlaylist ? undefined : track.id,
-          playerVars,
-          events: {
-            onStateChange: (ev) => {
-              if (ev.data === window.YT.PlayerState.PLAYING) setPlayIcon(true);
-              else if (ev.data === window.YT.PlayerState.PAUSED) setPlayIcon(false);
-              else if (ev.data === window.YT.PlayerState.ENDED) playNext();
-            },
-            onError: () => showToast('Video restricts embeds — tap "Match 320k Audio" to play immediately.')
-          }
-        });
 
+        if (ytPlayer && typeof ytPlayer.loadVideoById === "function" && !track.isPlaylist && $("ytEmbedTarget")) {
+          try {
+            ytPlayer.loadVideoById({ videoId: track.id, suggestedQuality: "small" });
+            ytPlayer.playVideo();
+          } catch {}
+        } else {
+          stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
+          const playerVars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 };
+          if (track.isPlaylist) {
+            playerVars.listType = "playlist";
+            playerVars.list = track.id;
+          }
+          ytPlayer = new window.YT.Player("ytEmbedTarget", {
+            videoId: track.isPlaylist ? undefined : track.id,
+            playerVars,
+            events: {
+              onReady: (ev) => {
+                try {
+                  ev.target.setPlaybackQuality("small");
+                  ev.target.playVideo();
+                } catch {}
+              },
+              onStateChange: (ev) => {
+                if (ev.data === window.YT.PlayerState.PLAYING) {
+                  setPlayIcon(true);
+                  hideToast();
+                } else if (ev.data === window.YT.PlayerState.PAUSED) {
+                  setPlayIcon(false);
+                } else if (ev.data === window.YT.PlayerState.ENDED) {
+                  playNext();
+                }
+              },
+              onError: () => showToast('This YouTube track blocks embedded playback — try another version.')
+            }
+          });
+        }
+
+        if (ytPollTimer) clearInterval(ytPollTimer);
         ytPollTimer = setInterval(() => {
           if (!ytPlayer || typeof ytPlayer.getCurrentTime !== "function") return;
           const cur = ytPlayer.getCurrentTime() || 0;
@@ -2839,20 +3031,48 @@
         showToast('Spotify embed ready. Tap "Stream Full 320k Free" below to play full-length audio with synced lyrics.', true);
       }
 
-      async function matchAndPlayFullTrack(sourceTrack) {
-        const cleanTitle = sourceTrack.title.replace(/\(Official.*?\)|\[Official.*?\]/gi, "").trim();
-        const artist = (sourceTrack.artists && sourceTrack.artists[0] && sourceTrack.artists[0] !== "Spotify" && sourceTrack.artists[0] !== "YouTube Music")
-          ? sourceTrack.artists[0]
-          : "";
-        const q = `${cleanTitle} ${artist}`.trim();
-        showToast(`Matching "${q}" for 320kbps audio…`, true);
-        const matches = await searchSaavn(q, 10);
-        if (matches.length) {
-          hideToast();
-          playFromList(matches[0], matches);
-          return;
+      function isFakeOrKaraokeMatch(candidate, wantedTitle) {
+        const want = String(wantedTitle || "").toLowerCase();
+        const candText = `${candidate.title || ""} ${(candidate.artists || []).join(" ")} ${candidate.album || ""}`.toLowerCase();
+        const junkWords = ["karaoke", "tribute", "ringtone", "instrumental", "8d audio", "piano cover", "guitar cover", "music box"];
+        for (const w of junkWords) {
+          if (candText.includes(w) && !want.includes(w)) return true;
         }
+        return false;
+      }
+
+      async function findCleanSaavnMatch(sourceTrack) {
+        const cleanTitle = String(sourceTrack.title || "")
+          .replace(/\(Official.*?\)|\[Official.*?\]|\(Lyrics?.*?\)|\[Lyrics?.*?\]/gi, "")
+          .trim();
+        const rawArtist = (sourceTrack.artists && sourceTrack.artists[0]) || "";
+        const artist = /^(Spotify|YouTube|YouTube Music)$/i.test(rawArtist) ? "" : rawArtist.replace(/ - Topic$/i, "").trim();
+        const q = `${cleanTitle} ${artist}`.trim();
+        if (!q) return [];
+
+        const candidates = await searchSaavn(q, 8);
+        const wantWords = normalizeBaseTitle(cleanTitle).split(" ").filter((w) => w.length > 2);
+        const artistFirst = artist.toLowerCase().split(/[\s,&]+/).filter((w) => w.length > 2)[0] || "";
+
+        return candidates.filter((c) => {
+          if (!c || !c.streamUrl) return false;
+          if (isFakeOrKaraokeMatch(c, cleanTitle)) return false;
+          const candBase = normalizeBaseTitle(c.title);
+          const titleOk = !wantWords.length || wantWords.some((w) => candBase.includes(w));
+          const candArtists = (c.artists || []).join(" ").toLowerCase();
+          const artistOk = !artistFirst || candArtists.includes(artistFirst) || candBase.includes(artistFirst);
+          return titleOk && artistOk;
+        });
+      }
+
+      async function matchAndPlayFullTrack(sourceTrack) {
+        unlockAudioForMobile();
+        const cleanTitle = sourceTrack.title.replace(/\(Official.*?\)|\[Official.*?\]/gi, "").trim();
+        showToast(`Finding clean audio for "${cleanTitle}"…`, true);
+
         if (sourceTrack.source === "spotify") {
+          const artist = (sourceTrack.artists && sourceTrack.artists[0] && sourceTrack.artists[0] !== "Spotify") ? sourceTrack.artists[0] : "";
+          const q = `${cleanTitle} ${artist}`.trim();
           const ytMatches = await searchYouTubeMusic(q, 8);
           if (ytMatches.length) {
             hideToast();
@@ -2860,7 +3080,14 @@
             return;
           }
         }
-        showToast(`Could not auto-match "${cleanTitle}". Try searching manually.`);
+
+        const matches = await findCleanSaavnMatch(sourceTrack);
+        if (matches.length) {
+          hideToast();
+          playFromList(matches[0], matches);
+          return;
+        }
+        showToast(`Original version of "${cleanTitle}" is not on JioSaavn — staying on YouTube Music.`);
       }
 
       function recordRecent(track) {
@@ -2963,17 +3190,21 @@
             return;
           }
           playPauseBtn.textContent = "…";
-          let directAudio = track.streamUrl || (await resolveYouTubeDirectAudio(track.id));
-          if (token !== state.playToken) return;
+          mobilePlayBtn.textContent = "…";
 
-          // Auto-bridge to JioSaavn 320k direct audio so mobile plays immediately without tapping YouTube iframe
-          if (!directAudio) {
-            const cleanTitle = track.title.replace(/\(.*?\)|\[.*?\]/g, "").trim();
-            const artist = (track.artists && track.artists[0] && track.artists[0] !== "YouTube Music") ? track.artists[0] : "";
-            const saavnFallback = await searchSaavn(`${cleanTitle} ${artist}`.trim(), 3);
+          let directAudio = null;
+          if (state.youtubeAudioOnly) {
+            directAudio = track.streamUrl || (await resolveYouTubeDirectAudio(track.id));
             if (token !== state.playToken) return;
-            if (saavnFallback.length && saavnFallback[0].streamUrl) {
-              directAudio = saavnFallback[0].streamUrl;
+
+            // If public YouTube audio proxies are busy, try a strictly verified non-karaoke JioSaavn match
+            if (!directAudio) {
+              const cleanMatches = await findCleanSaavnMatch(track);
+              if (token !== state.playToken) return;
+              if (cleanMatches.length) {
+                directAudio = cleanMatches[0].streamUrl;
+                if (!track.downloadUrl) track.downloadUrl = cleanMatches[0].downloadUrl || directAudio;
+              }
             }
           }
 
@@ -2982,16 +3213,25 @@
             clearStageEmbed();
             state.playbackMode = "audio";
             try {
+              isUnlockingAudio = false;
+              audio.muted = false;
               audio.src = directAudio;
               audio.currentTime = 0;
               await audio.play();
+              audioGestureUnlocked = true;
               updateMediaSession(track);
               loadLyricsAndRelated(track, token);
+              if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
               return;
-            } catch {}
+            } catch {
+              ytStreamCache.delete(track.id);
+              track.streamUrl = null;
+            }
           }
+
           await mountYouTubeEmbed(track);
           loadLyricsAndRelated(track, token);
+          if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
           return;
         }
 
@@ -2999,9 +3239,12 @@
         state.playbackMode = "audio";
         playPauseBtn.textContent = "…";
         try {
+          isUnlockingAudio = false;
+          audio.muted = false;
           audio.src = track.streamUrl;
           audio.currentTime = 0;
           await audio.play();
+          audioGestureUnlocked = true;
         } catch {
           if (token === state.playToken) {
             showToast(`Could not play "${track.title}". Try another song.`);
@@ -3010,6 +3253,7 @@
         }
         updateMediaSession(track);
         loadLyricsAndRelated(track, token);
+        if (state.queue[idx + 1]) prefetchTrackAudio(state.queue[idx + 1]);
       }
 
       async function loadLyricsAndRelated(track, token) {
@@ -3047,12 +3291,14 @@
       }
 
       function playFromList(track, list) {
+        unlockAudioForMobile();
         const idx = list.findIndex((t) => trackKey(t) === trackKey(track));
         state.queue = idx >= 0 ? [...list] : [track, ...list];
         playAtIndex(idx >= 0 ? idx : 0);
       }
 
       function playNext() {
+        unlockAudioForMobile();
         if (!state.queue.length) return;
         if (state.repeat) { playAtIndex(state.currentIndex); return; }
         if (state.shuffle && state.queue.length > 1) {
@@ -3065,6 +3311,7 @@
       }
 
       function playPrev() {
+        unlockAudioForMobile();
         if (!state.queue.length) return;
         if (state.playbackMode === "audio" && audio.currentTime > 3) {
           audio.currentTime = 0;
@@ -3276,34 +3523,64 @@
 
         const searchRunId = ++state.searchRunId;
         state.searchResults = [];
+        let ytBucket = [];
+        let saavnBucket = [];
+        let otherBucket = [];
         let autoPlayed = false;
 
-        function mergeAndRender(newTracks) {
-          if (searchRunId !== state.searchRunId || !newTracks.length) return;
-          const seen = new Set(state.searchResults.map(trackKey));
-          const fresh = newTracks.filter((t) => !seen.has(trackKey(t)));
-          if (!fresh.length) return;
-          state.searchResults = [...state.searchResults, ...fresh];
+        function rebuildAndRender(priorityJustArrived) {
+          if (searchRunId !== state.searchRunId) return;
+          const ordered = state.preferredSource === "ytmusic"
+            ? [...ytBucket, ...saavnBucket, ...otherBucket]
+            : [...saavnBucket, ...ytBucket, ...otherBucket];
+          const seen = new Set();
+          const deduped = [];
+          for (const t of ordered) {
+            const k = trackKey(t);
+            if (seen.has(k)) continue;
+            seen.add(k);
+            deduped.push(t);
+          }
+          if (!deduped.length) return;
+          state.searchResults = deduped;
           renderSearchView();
-          // Automatically start playing the top result if enabled in Settings
-          if (!autoPlayed && state.autoPlaySearch) {
+          if (ytBucket[0]) prefetchTrackAudio(ytBucket[0]);
+          if (!autoPlayed && state.autoPlaySearch && (priorityJustArrived || f !== "all")) {
             autoPlayed = true;
             playFromList(state.searchResults[0], state.searchResults);
           }
         }
 
         const pending = [];
-        if (f === "all" || f === "saavn") {
-          pending.push(searchSaavn(q, 12).then(mergeAndRender));
-        }
         if (f === "all" || f === "ytmusic") {
-          pending.push(searchYouTubeMusic(q, 10).then(mergeAndRender));
+          pending.push(searchYouTubeMusic(q, 12).then((res) => {
+            ytBucket = res;
+            rebuildAndRender(state.preferredSource === "ytmusic");
+          }));
+        }
+        if (f === "all" || f === "saavn") {
+          pending.push(searchSaavn(q, 12).then((res) => {
+            saavnBucket = res;
+            rebuildAndRender(state.preferredSource === "saavn");
+          }));
         }
         if (f === "spotify" && state.spotifyToken) {
-          pending.push(searchSpotifyApi(q).then(mergeAndRender));
+          pending.push(searchSpotifyApi(q).then((res) => {
+            otherBucket = res;
+            rebuildAndRender(true);
+          }));
         }
         if (f === "radio") {
-          pending.push(searchRadio(q).then(mergeAndRender));
+          pending.push(searchRadio(q).then((res) => {
+            otherBucket = res;
+            rebuildAndRender(true);
+          }));
+        }
+
+        await Promise.allSettled(pending);
+        if (searchRunId === state.searchRunId && state.searchResults.length && !autoPlayed && state.autoPlaySearch) {
+          autoPlayed = true;
+          playFromList(state.searchResults[0], state.searchResults);
         }
 
         await Promise.allSettled(pending);
@@ -3314,18 +3591,32 @@
 
       // ---------- Events ----------
 
-      audio.addEventListener("play", () => setPlayIcon(true));
-      audio.addEventListener("pause", () => setPlayIcon(false));
-      audio.addEventListener("ended", playNext);
+      audio.addEventListener("play", () => {
+        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        setPlayIcon(true);
+      });
+      audio.addEventListener("pause", () => {
+        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        setPlayIcon(false);
+      });
+      audio.addEventListener("ended", () => {
+        if (isUnlockingAudio || audio.src === SILENT_WAV) return;
+        playNext();
+      });
       audio.addEventListener("timeupdate", () => {
-        if (state.playbackMode !== "audio") return;
+        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         const dur = Number.isFinite(audio.duration) ? audio.duration : (currentTrack()?.duration || 0);
         updateProgressUI(audio.currentTime, dur);
       });
       audio.addEventListener("error", () => {
-        if (state.playbackMode !== "audio") return;
+        if (isUnlockingAudio || audio.src === SILENT_WAV || state.playbackMode !== "audio") return;
         const t = currentTrack();
-        if (t && t.source === "ytmusic") { mountYouTubeEmbed(t); return; }
+        if (t && t.source === "ytmusic") {
+          ytStreamCache.delete(t.id);
+          t.streamUrl = null;
+          mountYouTubeEmbed(t);
+          return;
+        }
         if (t) showToast(`Stream error on "${t.title}". Try another track.`);
         setPlayIcon(false);
       });
@@ -3393,7 +3684,7 @@
           searchForm.classList.add("has-val");
           closeSuggestions();
           searchInput.blur();
-          try { audio.load(); } catch {}
+          unlockAudioForMobile()
           saveSearchHistory(text);
           handleSearchOrUrl(text);
         });
@@ -3425,7 +3716,7 @@
         row.addEventListener("click", () => {
           closeSuggestions();
           searchInput.blur();
-          try { audio.load(); } catch {}
+          unlockAudioForMobile()
           saveSearchHistory(track.title);
           playFromList(track, allSongs);
         });
@@ -3456,8 +3747,16 @@
         }
 
         const runId = ++state.suggestRunId;
-        const songs = await searchSaavn(q, 6);
+        const [ytRes, saavnRes] = await Promise.all([
+          searchYouTubeMusic(q, 5),
+          searchSaavn(q, 5)
+        ]);
         if (runId !== state.suggestRunId) return;
+        const rawCombined = state.preferredSource === "ytmusic"
+          ? [...ytRes, ...saavnRes]
+          : [...saavnRes, ...ytRes];
+        const songs = deduplicateTracks(rawCombined).slice(0, 6);
+        if (songs[0] && songs[0].source === "ytmusic") prefetchTrackAudio(songs[0]);
 
         searchSuggestBox.innerHTML = "";
 
@@ -3518,7 +3817,7 @@
         searchInput.blur();
         saveSearchHistory(searchInput.value);
         // Unlock audio element synchronously on iOS/mobile tap so auto-play after search works
-        try { audio.load(); } catch {}
+        unlockAudioForMobile()
         handleSearchOrUrl(searchInput.value);
       });
 
@@ -3586,6 +3885,7 @@
       });
 
       function togglePlayPause() {
+        unlockAudioForMobile();
         if (!currentTrack()) {
           if (state.homeQuickPicks.length) playFromList(state.homeQuickPicks[0], state.homeQuickPicks);
           return;
@@ -3657,6 +3957,8 @@
         saveJson(STORAGE_SETTINGS, {
           streamQuality: state.streamQuality,
           downloadQuality: state.downloadQuality,
+          preferredSource: state.preferredSource,
+          youtubeAudioOnly: state.youtubeAudioOnly,
           autoPlaySearch: state.autoPlaySearch,
           pauseHistory: state.pauseHistory
         });
@@ -3674,6 +3976,8 @@
       function openSettingsModal() {
         $("streamQualitySelect").value = state.streamQuality;
         $("downloadQualitySelect").value = state.downloadQuality;
+        $("preferredSourceSelect").value = state.preferredSource;
+        $("ytAudioOnlyToggle").checked = state.youtubeAudioOnly;
         $("autoPlaySearchToggle").checked = state.autoPlaySearch;
         $("pauseHistoryToggle").checked = state.pauseHistory;
         updateSleepTimerLabel();
@@ -3690,6 +3994,7 @@
 
       $("streamQualitySelect").addEventListener("change", (e) => {
         state.streamQuality = e.target.value;
+        ytStreamCache.clear();
         persistUserSettings();
         showToast(`Streaming quality set to ${state.streamQuality}.`, true);
       });
@@ -3698,6 +4003,29 @@
         state.downloadQuality = e.target.value;
         persistUserSettings();
         showToast(`Download quality set to ${state.downloadQuality}.`, true);
+      });
+
+      $("preferredSourceSelect").addEventListener("change", (e) => {
+        state.preferredSource = e.target.value;
+        persistUserSettings();
+        showToast(
+          state.preferredSource === "ytmusic"
+            ? "Catalog set to YouTube Music First."
+            : "Catalog set to JioSaavn First.",
+          true
+        );
+        if (state.view === "home") loadHomeMood(state.activeMood);
+      });
+
+      $("ytAudioOnlyToggle").addEventListener("change", (e) => {
+        state.youtubeAudioOnly = e.target.checked;
+        persistUserSettings();
+        showToast(
+          state.youtubeAudioOnly
+            ? "YouTube audio-only streaming enabled."
+            : "YouTube video embed mode enabled.",
+          true
+        );
       });
 
       $("autoPlaySearchToggle").addEventListener("change", (e) => {
@@ -3860,10 +4188,12 @@
             if (!savedSettings.saavnUrl) state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];
           }
           if (Array.isArray(cfg.pipedMirrors) && cfg.pipedMirrors.length) {
-            DEFAULT_PIPED_INSTANCES = cfg.pipedMirrors.map((u) => String(u).replace(/\/$/, ""));
+            const incoming = cfg.pipedMirrors.map((u) => String(u).replace(/\/$/, ""));
+            DEFAULT_PIPED_INSTANCES = [...new Set([...incoming, ...DEFAULT_PIPED_INSTANCES])];
           }
           if (Array.isArray(cfg.invidiousMirrors) && cfg.invidiousMirrors.length) {
-            DEFAULT_INVIDIOUS_INSTANCES = cfg.invidiousMirrors.map((u) => String(u).replace(/\/$/, ""));
+            const incoming = cfg.invidiousMirrors.map((u) => String(u).replace(/\/$/, ""));
+            DEFAULT_INVIDIOUS_INSTANCES = [...new Set([...incoming, ...DEFAULT_INVIDIOUS_INSTANCES])];
           }
         } catch {
           // Optional file — built-in defaults remain active
