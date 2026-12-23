@@ -2584,12 +2584,16 @@
                 const downloadUrl = pickMedia(r.downloadUrl, state.downloadQuality) || streamUrl;
                 if (!streamUrl) return null;
                 const primary = (r.artists && Array.isArray(r.artists.primary)) ? r.artists.primary : [];
+                const featured = (r.artists && Array.isArray(r.artists.featured)) ? r.artists.featured : [];
+                const allRaw = (r.artists && Array.isArray(r.artists.all)) ? r.artists.all : [];
                 const artists = primary.map((a) => decodeHtml(a.name)).filter(Boolean);
+                const allArtists = [...new Set([...primary, ...featured, ...allRaw].map((a) => decodeHtml(a && a.name)).filter(Boolean))];
                 return {
                   id: String(r.id),
                   source: "saavn",
                   title: decodeHtml(r.name || "Unknown"),
                   artists: artists.length ? artists : [decodeHtml(r.primaryArtists || "Unknown Artist")],
+                  allArtists,
                   album: decodeHtml((r.album && r.album.name) || ""),
                   duration: Number(r.duration) || 0,
                   artwork: pickMedia(r.image, "500x500"),
@@ -3586,8 +3590,7 @@
 
         if (ytPlayer && typeof ytPlayer.loadVideoById === "function" && !track.isPlaylist && $("ytEmbedTarget")) {
           try {
-            ytPlayer.loadVideoById({ videoId: track.id, suggestedQuality: "small" });
-            ytPlayer.playVideo();
+            ytPlayer.loadVideoById(track.id);
           } catch {}
         } else {
           stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
@@ -3603,8 +3606,9 @@
               onReady: (ev) => {
                 if (state.playbackMode !== "yt-embed") return;
                 try {
-                  ev.target.setPlaybackQuality("small");
-                  ev.target.playVideo();
+                  if (ev.target.getPlayerState && ev.target.getPlayerState() !== window.YT.PlayerState.PLAYING) {
+                    ev.target.playVideo();
+                  }
                 } catch {}
               },
               onStateChange: (ev) => {
@@ -3672,26 +3676,47 @@
 
       async function findCleanSaavnMatch(sourceTrack) {
         const cleanTitle = String(sourceTrack.title || "")
-          .replace(/\(Official.*?\)|\[Official.*?\]|\(Lyrics?.*?\)|\[Lyrics?.*?\]/gi, "")
+          .replace(/\(Official.*?\)|\[Official.*?\]|\(Lyrics?.*?\)|\[Lyrics?.*?\]|\(Full.*?\)|\(From .*?\)/gi, "")
           .trim();
         const rawArtist = (sourceTrack.artists && sourceTrack.artists[0]) || "";
         const artist = /^(Spotify|YouTube|YouTube Music)$/i.test(rawArtist) ? "" : rawArtist.replace(/ - Topic$/i, "").trim();
         const q = `${cleanTitle} ${artist}`.trim();
         if (!q) return [];
 
-        const candidates = await searchSaavn(q, 8);
-        const wantWords = normalizeBaseTitle(cleanTitle).split(" ").filter((w) => w.length > 2);
-        const artistFirst = artist.toLowerCase().split(/[\s,&]+/).filter((w) => w.length > 2)[0] || "";
+        let candidates = await searchSaavn(q, 8);
+        if (!candidates.length && artist && cleanTitle) {
+          candidates = await searchSaavn(cleanTitle, 8);
+        }
 
-        return candidates.filter((c) => {
+        const wantBase = normalizeBaseTitle(cleanTitle);
+        const wantWords = wantBase.split(" ").filter((w) => w.length > 1);
+        const artistTokens = artist.toLowerCase().split(/[\s,&]+/).filter((w) => w.length > 2);
+        const wantDur = Number(sourceTrack.duration) || 0;
+
+        const filterMatches = (pool) => pool.filter((c) => {
           if (!c || !c.streamUrl) return false;
           if (isFakeOrKaraokeMatch(c, cleanTitle)) return false;
           const candBase = normalizeBaseTitle(c.title);
-          const titleOk = !wantWords.length || wantWords.some((w) => candBase.includes(w));
-          const candArtists = (c.artists || []).join(" ").toLowerCase();
-          const artistOk = !artistFirst || candArtists.includes(artistFirst) || candBase.includes(artistFirst);
-          return titleOk && artistOk;
+          if (!candBase) return false;
+
+          const matchedWords = wantWords.filter((w) => candBase.includes(w)).length;
+          const titleRatio = wantWords.length ? matchedWords / wantWords.length : 1;
+          const exactTitle = candBase === wantBase || (wantWords.length >= 2 && titleRatio >= 0.75);
+          const titleOk = !wantWords.length || titleRatio >= 0.5;
+
+          const candArtistText = [...(c.artists || []), ...(c.allArtists || []), c.album || ""].join(" ").toLowerCase();
+          const artistOk = !artistTokens.length || artistTokens.some((tok) => candArtistText.includes(tok) || candBase.includes(tok));
+          const durClose = wantDur > 30 && c.duration > 30 && Math.abs(c.duration - wantDur) <= 15;
+
+          return (titleOk && artistOk) || (exactTitle && durClose);
         });
+
+        let matches = filterMatches(candidates);
+        if (!matches.length && artist && cleanTitle) {
+          const titleOnlyCandidates = await searchSaavn(cleanTitle, 8);
+          matches = filterMatches(titleOnlyCandidates);
+        }
+        return matches;
       }
 
       async function matchAndPlayFullTrack(sourceTrack) {
@@ -3800,7 +3825,11 @@
           return true;
         } catch {
           if (token === state.playToken) {
-            try { audio.pause(); } catch {}
+            try {
+              audio.pause();
+              audio.removeAttribute("src");
+              audio.load();
+            } catch {}
           }
           return false;
         } finally {
@@ -4141,7 +4170,10 @@
               drawerBody.querySelectorAll(".lyric-line").forEach((el, i) => {
                 const on = i === idx;
                 el.classList.toggle("active", on);
-                if (on) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (on && state.drawerOpen && drawerBody.scrollHeight > drawerBody.clientHeight) {
+                  const targetTop = Math.max(0, el.offsetTop - drawerBody.offsetTop - (drawerBody.clientHeight / 2) + (el.clientHeight / 2));
+                  drawerBody.scrollTo({ top: targetTop, behavior: "smooth" });
+                }
               });
             }
           }
