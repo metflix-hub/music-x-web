@@ -2000,6 +2000,7 @@
       let ytPollTimer = null;
       let dynamicPipedCache = null;
       let dynamicInvidiousCache = null;
+      let CUSTOM_AUDIO_API = "";
       let lastGoodPiped = null;
       let lastGoodInvidious = null;
       const ytStreamCache = new Map(); // videoId -> { url, ts }
@@ -2304,6 +2305,25 @@
       }
 
       async function searchYouTubeMusic(query, limit = 12) {
+        if (CUSTOM_AUDIO_API) {
+          try {
+            const data = await fetchJson(
+              `${CUSTOM_AUDIO_API}/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+              {},
+              12000
+            );
+            const list = (data && Array.isArray(data.results)) ? data.results : [];
+            if (list.length) {
+              return list.map((it) => ({
+                ...it,
+                source: "ytmusic",
+                streamUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}`,
+                downloadUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}`
+              }));
+            }
+          } catch {}
+        }
+
         const [pipedList, invList] = await Promise.all([
           getPipedCandidates(),
           getInvidiousCandidates()
@@ -2375,6 +2395,9 @@
 
       async function resolveYouTubeDirectAudio(videoId) {
         if (!videoId) return null;
+        if (CUSTOM_AUDIO_API) {
+          return `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(videoId)}`;
+        }
         const cached = ytStreamCache.get(videoId);
         if (cached && Date.now() - cached.ts < 25 * 60 * 1000) {
           return cached.url;
@@ -3582,8 +3605,6 @@
           autoPlayed = true;
           playFromList(state.searchResults[0], state.searchResults);
         }
-
-        await Promise.allSettled(pending);
         if (searchRunId === state.searchRunId && !state.searchResults.length) {
           renderSearchView();
         }
@@ -4183,6 +4204,11 @@
         if (window.location.protocol === "file:") return;
         try {
           const cfg = await fetchJson(`./config.json?t=${Date.now()}`, {}, 4000);
+          if (cfg && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
+            CUSTOM_AUDIO_API = cfg.audioApi.trim().replace(/\/$/, "");
+            // Warm up free cloud server in background so first song plays faster
+            fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
+          }
           if (Array.isArray(cfg.saavnMirrors) && cfg.saavnMirrors.length) {
             DEFAULT_SAAVN_MIRRORS = cfg.saavnMirrors.map((u) => String(u).replace(/\/$/, ""));
             if (!savedSettings.saavnUrl) state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];

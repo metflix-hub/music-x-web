@@ -1,6 +1,7 @@
 {
   "appName": "Music X",
-  "version": "1.2.0",
+  "version": "1.3.0",
+  "audioApi": "",
   "saavnMirrors": [
     "https://saavn.sumit.co",
     "https://jiosaavn-api-privatecvc2.vercel.app"
