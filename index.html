@@ -1215,6 +1215,8 @@
     }
 
     .drawer-stage {
+      position: relative;
+      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -1237,8 +1239,21 @@
       justify-content: center;
       font-size: 64px;
       color: var(--text-dim);
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
       will-change: transform, opacity;
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+
+    .stage-art-box.dragging {
+      transition: none !important;
+      cursor: grabbing;
+    }
+
+    .stage-art-box.art-instant {
+      transition: none !important;
     }
 
     .stage-art-box.switching {
@@ -1247,13 +1262,13 @@
     }
 
     .stage-art-box.slide-next {
-      transform: translateX(22px) scale(0.95);
-      opacity: 0.45;
+      transform: translate3d(38px, 0, 0) scale(0.94);
+      opacity: 0;
     }
 
     .stage-art-box.slide-prev {
-      transform: translateX(-22px) scale(0.95);
-      opacity: 0.45;
+      transform: translate3d(-38px, 0, 0) scale(0.94);
+      opacity: 0;
     }
 
     .stage-art-box img {
@@ -1261,6 +1276,10 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
     }
 
     .stage-embed-box {
@@ -1554,7 +1573,8 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 56px;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
       background: #080d0a;
       border-top: 1px solid var(--border);
       z-index: 55;
@@ -1735,11 +1755,11 @@
 
     @media (max-width: 720px) {
       .sidebar { display: none; }
-      .main-wrap { margin-left: 0 !important; padding-bottom: 146px; }
+      .main-wrap { margin-left: 0 !important; padding-bottom: calc(146px + env(safe-area-inset-bottom)); }
       .mobile-logo-wrap { display: flex; }
       .mobile-bottom-nav { display: grid; }
       .ytm-player-bar {
-        bottom: 56px;
+        bottom: calc(56px + env(safe-area-inset-bottom));
         height: 64px;
         grid-template-columns: 1fr auto;
         padding: 0 12px;
@@ -2624,6 +2644,14 @@
       let standbyUrl = "";
       const deckFadeTimers = new WeakMap();
       let artAnimTimer = null;
+      let artAnimRaf = 0;
+      let artSwipeCommitTimer = null;
+      let artSwipePendingAction = ""; // "" | "next" | "prev"
+
+      function cancelArtEnterAnim() {
+        if (artAnimRaf) { cancelAnimationFrame(artAnimRaf); artAnimRaf = 0; }
+        if (artAnimTimer) { clearTimeout(artAnimTimer); artAnimTimer = null; }
+      }
 
       // Tiny silent WAV used synchronously on mobile tap so iOS Safari keeps autoplay unlocked across async fetches
       const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
@@ -2644,8 +2672,8 @@
       let lastPlayBtnState = ""; // "playing" | "paused" | "loading"
 
       function unlockSingleDeck(deck, seq, markPrimary) {
-        if (!deck || (deck.src && !deck.paused && deck.src !== SILENT_WAV)) {
-          if (markPrimary) audioGestureUnlocked = true;
+        if (!deck || (deck.src && deck.src !== SILENT_WAV)) {
+          if (markPrimary && deck && !deck.paused) audioGestureUnlocked = true;
           return;
         }
         try {
@@ -2656,13 +2684,13 @@
           if (p && typeof p.then === "function") {
             p.then(() => {
               if (markPrimary) audioGestureUnlocked = true;
-              if (deck.src === SILENT_WAV) {
+              if (seq === unlockSeq && deck.src === SILENT_WAV) {
                 deck.pause();
                 deck.muted = false;
                 if (markPrimary) isUnlockingAudio = false;
               }
             }).catch(() => {
-              if (deck.src === SILENT_WAV) {
+              if (seq === unlockSeq && deck.src === SILENT_WAV) {
                 deck.muted = false;
                 if (markPrimary) isUnlockingAudio = false;
               }
@@ -2835,8 +2863,19 @@
       }
 
       function sanitizeTrackForStorage(track) {
-        if (!track) return null;
-        const copy = { ...track };
+        if (!track || !track.id || !track.source) return null;
+        const copy = {
+          ...track,
+          id: String(track.id),
+          source: String(track.source),
+          title: String(track.title || "Unknown"),
+          artists: Array.isArray(track.artists) && track.artists.length
+            ? track.artists.map((a) => String(a || "").trim()).filter(Boolean)
+            : ["Unknown Artist"],
+          album: String(track.album || ""),
+          duration: Number(track.duration) || 0
+        };
+        if (!copy.artists.length) copy.artists = ["Unknown Artist"];
         delete copy.resolvedDirectUrl;
         delete copy.resolvedFromSaavn;
         if (copy.source === "ytmusic") {
@@ -2851,38 +2890,48 @@
       }
 
       function repairStoredTracksOnBoot() {
-        let likesChanged = false;
-        state.likes = state.likes.map((t) => {
-          if (t && t.source === "ytmusic" && t.id && /saavncdn\.com/i.test(String(t.artwork || ""))) {
-            likesChanged = true;
-            return sanitizeTrackForStorage(t);
-          }
-          return t;
-        });
-        if (likesChanged) saveJson(STORAGE_LIKES, state.likes);
-
-        let recentChanged = false;
-        state.recent = state.recent.map((t) => {
-          if (t && t.source === "ytmusic" && t.id && /saavncdn\.com/i.test(String(t.artwork || ""))) {
-            recentChanged = true;
-            return sanitizeTrackForStorage(t);
-          }
-          return t;
-        });
-        if (recentChanged) saveJson(STORAGE_RECENT, state.recent);
-
-        let plChanged = false;
-        state.playlists.forEach((pl) => {
-          if (!pl || !Array.isArray(pl.tracks)) return;
-          pl.tracks = pl.tracks.map((t) => {
-            if (t && t.source === "ytmusic" && t.id && /saavncdn\.com/i.test(String(t.artwork || ""))) {
-              plChanged = true;
-              return sanitizeTrackForStorage(t);
+        const cleanList = (arr) => {
+          if (!Array.isArray(arr)) return { list: [], changed: true };
+          let changed = false;
+          const out = [];
+          for (const t of arr) {
+            if (!t || !t.id || !t.source) { changed = true; continue; }
+            const needsFix = !Array.isArray(t.artists) || !t.artists.length || !t.title ||
+              (t.source === "ytmusic" && /saavncdn\.com/i.test(String(t.artwork || "")));
+            if (needsFix) {
+              changed = true;
+              const fixed = sanitizeTrackForStorage(t);
+              if (fixed) out.push(fixed);
+            } else {
+              out.push(t);
             }
-            return t;
+          }
+          return { list: out, changed };
+        };
+
+        const likesRes = cleanList(state.likes);
+        state.likes = likesRes.list;
+        if (likesRes.changed) saveJson(STORAGE_LIKES, state.likes);
+
+        const recentRes = cleanList(state.recent);
+        state.recent = recentRes.list;
+        if (recentRes.changed) saveJson(STORAGE_RECENT, state.recent);
+
+        if (!Array.isArray(state.playlists)) {
+          state.playlists = [];
+          saveJson(STORAGE_PLAYLISTS, state.playlists);
+        } else {
+          let plChanged = false;
+          state.playlists = state.playlists.filter((pl) => pl && pl.name).map((pl) => {
+            const trRes = cleanList(pl.tracks);
+            if (trRes.changed) {
+              plChanged = true;
+              return { ...pl, tracks: trRes.list };
+            }
+            return pl;
           });
-        });
-        if (plChanged) saveJson(STORAGE_PLAYLISTS, state.playlists);
+          if (plChanged) saveJson(STORAGE_PLAYLISTS, state.playlists);
+        }
       }
 
       function decodeHtml(str) {
@@ -3310,6 +3359,7 @@
         if (hdArt) {
           track.artwork = hdArt;
           const img = new Image();
+          img.referrerPolicy = "no-referrer";
           img.src = hdArt;
         }
         if (track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
@@ -3892,7 +3942,7 @@
         return list;
       }
 
-      function setImgInto(container, url, fallbackText = "♪", ytId = "") {
+      function setImgInto(container, url, fallbackText = "♪", ytId = "", eager = false) {
         const candidates = buildArtworkCandidates(url, ytId);
         const primaryUrl = candidates[0] || "";
         if (primaryUrl && container.dataset.artUrl === primaryUrl && container.querySelector("img")) {
@@ -3907,11 +3957,13 @@
         let idx = 0;
         const img = document.createElement("img");
         img.alt = "";
-        img.loading = "lazy";
+        img.loading = eager ? "eager" : "lazy";
+        img.decoding = eager ? "sync" : "async";
         // Prevents 403 Forbidden hotlink rejections from lh3.googleusercontent.com / Google CDN
         img.referrerPolicy = "no-referrer";
 
         const advance = () => {
+          if (!img.isConnected) return false;
           idx += 1;
           if (idx < candidates.length) {
             img.src = candidates[idx];
@@ -3926,6 +3978,7 @@
 
         // YouTube returns a tiny 120x90 gray placeholder when maxresdefault/sddefault doesn't exist
         img.onload = () => {
+          if (!img.isConnected) return;
           if (
             img.naturalWidth > 0 &&
             img.naturalWidth <= 120 &&
@@ -4419,7 +4472,7 @@
         deckFadeTimers.set(targetDeck, timerId);
       }
 
-      // Guarantee instant fade completion if screen locks mid-transition
+      // Guarantee instant fade & gesture cleanup if screen locks mid-transition
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) return;
         cancelDeckFade(audio);
@@ -4433,6 +4486,12 @@
             if (!IS_IOS_SAFARI) standbyAudio.volume = getTargetVolume();
           } catch {}
         }
+        if (artSwipeCommitTimer || artSwipeTracking || artSwipeActive) {
+          if (artSwipeCommitTimer) { clearTimeout(artSwipeCommitTimer); artSwipeCommitTimer = null; }
+          artSwipePendingAction = "";
+          resetArtSwipeVisuals(true);
+        }
+        if (isSeeking) isSeeking = false;
       });
 
       // Dynamic Spotify-like background palette per track
@@ -4457,10 +4516,12 @@
 
         // Try sampling real artwork color when CORS allows (falls back seamlessly to pal)
         if (track.artwork) {
+          const themeToken = state.playToken;
           const probe = new Image();
           probe.crossOrigin = "anonymous";
           probe.referrerPolicy = "no-referrer";
           probe.onload = () => {
+            if (themeToken !== state.playToken) return;
             try {
               const c = document.createElement("canvas");
               c.width = 16;
@@ -4566,9 +4627,14 @@
 
         if (ytPlayer && typeof ytPlayer.loadVideoById === "function" && !track.isPlaylist && $("ytEmbedTarget")) {
           try {
+            if (typeof ytPlayer.setVolume === "function") ytPlayer.setVolume(Math.round(getTargetVolume() * 100));
             ytPlayer.loadVideoById({ videoId: track.id, startSeconds: 0 });
           } catch {}
         } else {
+          if (ytPlayer && typeof ytPlayer.destroy === "function") {
+            try { ytPlayer.destroy(); } catch {}
+            ytPlayer = null;
+          }
           stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
           const playerVars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 };
           if (track.isPlaylist) {
@@ -4580,8 +4646,12 @@
             playerVars,
             events: {
               onReady: (ev) => {
-                if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) return;
+                if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) {
+                  try { if (typeof ev.target.stopVideo === "function") ev.target.stopVideo(); } catch {}
+                  return;
+                }
                 try {
+                  if (typeof ev.target.setVolume === "function") ev.target.setVolume(Math.round(getTargetVolume() * 100));
                   if (ev.target.getPlayerState && ev.target.getPlayerState() !== window.YT.PlayerState.PLAYING) {
                     ev.target.playVideo();
                   }
@@ -4988,12 +5058,13 @@
             return true;
           } catch {
             if (timer) { clearTimeout(timer); timer = null; }
+            // CRITICAL: Check playToken BEFORE rolling back decks so an aborted older track NEVER hijacks a newer rapid-skipped track's active deck!
+            if (token !== state.playToken) return false;
             // Roll back swap & fall through to normal deck playback (important for iOS Safari background edge cases)
             try { nextDeck.pause(); } catch {}
             audio = prevDeck;
             standbyAudio = nextDeck;
             clearStandbyDeck();
-            if (token !== state.playToken) return false;
           }
         }
 
@@ -5099,17 +5170,24 @@
 
         // Lightweight instant UI update (<2ms — zero heavy DOM rebuilds before audio starts!)
         const animClass = direction === "next" ? "slide-next" : (direction === "prev" ? "slide-prev" : "switching");
-        if (artAnimTimer) { clearTimeout(artAnimTimer); artAnimTimer = null; }
+        cancelArtEnterAnim();
+        if (artSwipeCommitTimer) { clearTimeout(artSwipeCommitTimer); artSwipeCommitTimer = null; }
+        artSwipePendingAction = "";
+        resetArtSwipeVisuals(true, true);
         stageArtBox.classList.remove("switching", "slide-next", "slide-prev");
-        stageArtBox.classList.add(animClass);
+        stageArtBox.classList.add("art-instant", animClass);
         renderPlayerUI();
         updateNowPlayingTheme(track);
         syncActiveTrackHighlight();
-        requestAnimationFrame(() => {
+        // Flush layout once so incoming artwork starts cleanly off-side, then glides smoothly to center
+        void stageArtBox.offsetWidth;
+        stageArtBox.classList.remove("art-instant");
+        artAnimRaf = requestAnimationFrame(() => {
+          artAnimRaf = 0;
           artAnimTimer = setTimeout(() => {
             artAnimTimer = null;
             stageArtBox.classList.remove("switching", "slide-next", "slide-prev");
-          }, 60);
+          }, 16);
         });
 
         // Defer heavier secondary UI updates (localStorage, Listen Again carousel, drawer list) so audio fetch starts on tick 0!
@@ -5263,7 +5341,15 @@
             if (token !== state.playToken) return;
             state.lyrics = res.synced;
             state.plainLyrics = res.plain;
+            state.activeLyricIdx = -1;
             if (state.drawerTab === "lyrics") renderDrawerBody();
+            const curSec = state.playbackMode === "audio"
+              ? (audio.currentTime || 0)
+              : ((state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function") ? (ytPlayer.getCurrentTime() || 0) : 0);
+            const durSec = state.playbackMode === "audio"
+              ? (Number.isFinite(audio.duration) ? audio.duration : (track.duration || 0))
+              : (track.duration || 0);
+            if (state.lyrics.length) updateProgressUI(curSec, durSec);
           });
 
           const seedArtist = (track.artists && track.artists[0]) || track.title;
@@ -5304,7 +5390,7 @@
               setPlayIcon(false);
             }
           });
-          navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+          navigator.mediaSession.setActionHandler("previoustrack", () => playPrev(false));
           navigator.mediaSession.setActionHandler("nexttrack", playNext);
         } catch {}
       }
@@ -5333,16 +5419,24 @@
         }
       }
 
-      function playPrev() {
+      function playPrev(forcePrev = false) {
         unlockAudioForMobile();
         if (!state.queue.length) return;
-        if (state.playbackMode === "audio" && audio.currentTime > 3) {
-          audio.currentTime = 0;
-          return;
-        }
-        if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function" && ytPlayer.getCurrentTime() > 3) {
-          ytPlayer.seekTo(0, true);
-          return;
+        const cur = currentTrack();
+        const skipRestart = forcePrev === true;
+        if ((!skipRestart || state.currentIndex <= 0) && !(cur && cur.isLive)) {
+          if (state.playbackMode === "audio" && audio.currentTime > 3) {
+            audio.currentTime = 0;
+            const dur = Number.isFinite(audio.duration) ? audio.duration : (cur?.duration || 0);
+            updateProgressUI(0, dur);
+            return;
+          }
+          if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function" && ytPlayer.getCurrentTime() > 3) {
+            ytPlayer.seekTo(0, true);
+            const dur = (typeof ytPlayer.getDuration === "function" && ytPlayer.getDuration()) || (cur?.duration || 0);
+            updateProgressUI(0, dur);
+            return;
+          }
         }
         if (state.currentIndex > 0) playAtIndex(state.currentIndex - 1, "prev");
       }
@@ -5386,8 +5480,8 @@
         }
         barTitle.textContent = t.title;
         barArtist.textContent = `${t.artists.join(", ")} · ${t.source === "ytmusic" ? "YouTube Music" : t.source.toUpperCase()}`;
-        setImgInto(barArt, t.artwork, "♪", t.source === "ytmusic" ? t.id : "");
-        setImgInto(stageArtBox, t.artwork, "♪", t.source === "ytmusic" ? t.id : "");
+        setImgInto(barArt, t.artwork, "♪", t.source === "ytmusic" ? t.id : "", true);
+        setImgInto(stageArtBox, t.artwork, "♪", t.source === "ytmusic" ? t.id : "", true);
         stageTitle.textContent = t.title;
         stageArtist.textContent = t.artists.join(", ");
         const liked = isLiked(t);
@@ -5425,13 +5519,20 @@
 
         // LYRICS tab
         if (state.lyrics.length) {
+          let activeEl = null;
           state.lyrics.forEach((line, i) => {
             const p = document.createElement("p");
-            p.className = "lyric-line" + (i === state.activeLyricIdx ? " active" : "");
+            const isAct = i === state.activeLyricIdx;
+            p.className = "lyric-line" + (isAct ? " active" : "");
             p.textContent = line.text;
             p.addEventListener("click", () => seekTo(line.time));
             drawerBody.appendChild(p);
+            if (isAct) activeEl = p;
           });
+          if (activeEl && state.drawerOpen && drawerBody.scrollHeight > drawerBody.clientHeight) {
+            const targetTop = Math.max(0, activeEl.offsetTop - drawerBody.offsetTop - (drawerBody.clientHeight / 2) + (activeEl.clientHeight / 2));
+            drawerBody.scrollTop = targetTop;
+          }
           return;
         }
         if (state.plainLyrics) {
@@ -5526,7 +5627,15 @@
         state.drawerOpen = typeof forceState === "boolean" ? forceState : !state.drawerOpen;
         playerDrawer.classList.toggle("open", state.drawerOpen);
         drawerChevron.style.transform = state.drawerOpen ? "rotate(180deg)" : "rotate(0deg)";
-        if (state.drawerOpen) renderDrawerBody();
+        if (!state.drawerOpen) {
+          cancelArtEnterAnim();
+          if (artSwipeCommitTimer) { clearTimeout(artSwipeCommitTimer); artSwipeCommitTimer = null; }
+          artSwipePendingAction = "";
+          stageArtBox.classList.remove("switching", "slide-next", "slide-prev");
+          resetArtSwipeVisuals(true);
+        } else {
+          renderDrawerBody();
+        }
       }
 
       async function handleSearchOrUrl(raw) {
@@ -5535,11 +5644,14 @@
         hideToast();
         switchView("explore");
 
+        const searchRunId = ++state.searchRunId;
         const parsedUrl = parseExternalUrl(q);
         if (parsedUrl) {
           $("exploreHeading").textContent = `Loaded from ${parsedUrl.provider.toUpperCase()} URL`;
+          topResultWrap.innerHTML = "";
           searchResultsList.innerHTML = `<div class="empty-box">Resolving link…</div>`;
           const meta = await lookupOEmbed(parsedUrl.url);
+          if (searchRunId !== state.searchRunId) return;
           const track = parsedUrl.provider === "spotify"
             ? {
                 id: parsedUrl.id,
@@ -5579,7 +5691,6 @@
           return;
         }
 
-        const searchRunId = ++state.searchRunId;
         const startPlayToken = state.playToken;
         const wantsLongMix = /\b(jukebox|mashup|nonstop|non-stop|full album|playlist|1 hour|medley)\b/i.test(q);
         state.searchResults = [];
@@ -5742,6 +5853,8 @@
       }
 
       function closeSuggestions() {
+        if (suggestTimer) { clearTimeout(suggestTimer); suggestTimer = null; }
+        state.suggestRunId++;
         searchSuggestBox.classList.remove("open");
       }
 
@@ -5848,7 +5961,7 @@
           searchYouTubeMusic(q, 5),
           searchSaavn(q, 5)
         ]);
-        if (runId !== state.suggestRunId) return;
+        if (runId !== state.suggestRunId || document.activeElement !== searchInput) return;
         const rawCombined = state.preferredSource === "ytmusic"
           ? [...ytRes, ...saavnRes]
           : [...saavnRes, ...ytRes];
@@ -5983,18 +6096,22 @@
 
       document.querySelectorAll("[data-quick-url]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          unlockAudioForMobile();
           searchInput.value = btn.dataset.quickUrl;
+          searchForm.classList.add("has-val");
           handleSearchOrUrl(btn.dataset.quickUrl);
         });
       });
 
       document.querySelectorAll("[data-quick-radio]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          unlockAudioForMobile();
           state.sourceFilter = "radio";
           $("sourceFilters").querySelectorAll(".filter-pill").forEach((p) => {
             p.classList.toggle("active", p.dataset.source === "radio");
           });
           searchInput.value = btn.dataset.quickRadio;
+          searchForm.classList.add("has-val");
           handleSearchOrUrl(btn.dataset.quickRadio);
         });
       });
@@ -6011,6 +6128,12 @@
 
       function togglePlayPause() {
         unlockAudioForMobile();
+        if (artSwipeCommitTimer) {
+          clearTimeout(artSwipeCommitTimer);
+          artSwipeCommitTimer = null;
+          artSwipePendingAction = "";
+          resetArtSwipeVisuals(false);
+        }
         if (!currentTrack()) {
           if (state.homeQuickPicks.length) playFromList(state.homeQuickPicks[0], state.homeQuickPicks);
           return;
@@ -6052,7 +6175,7 @@
 
       playPauseBtn.addEventListener("click", togglePlayPause);
       mobilePlayBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlayPause(); });
-      $("prevBtn").addEventListener("click", playPrev);
+      $("prevBtn").addEventListener("click", () => playPrev(false));
       $("nextBtn").addEventListener("click", playNext);
 
       $("shuffleBtn").addEventListener("click", () => {
@@ -6079,16 +6202,20 @@
       $("npCloseBtn").addEventListener("click", () => openDrawer(false));
 
       npPlayBtn.addEventListener("click", togglePlayPause);
-      $("npPrevBtn").addEventListener("click", playPrev);
+      $("npPrevBtn").addEventListener("click", () => playPrev(false));
       $("npNextBtn").addEventListener("click", playNext);
       npLikeBtn.addEventListener("click", () => toggleLike(currentTrack()));
       npSeekBar.addEventListener("input", () => {
+        const cur = currentTrack();
+        if (!cur || cur.isLive) return;
         const v = Number(npSeekBar.value);
         const dur = Number(npSeekBar.max) || 0;
         curTime.textContent = fmtTime(v);
         npCurTime.textContent = fmtTime(v);
+        seekBar.value = String(v);
         if (dur > 0) {
           const pct = Math.min(100, (v / dur) * 100);
+          seekBar.style.background = `linear-gradient(to right, #22c55e ${pct}%, rgba(255,255,255,0.18) ${pct}%)`;
           npSeekBar.style.background = `linear-gradient(to right, #ffffff ${pct}%, rgba(255,255,255,0.24) ${pct}%)`;
         }
         seekTo(v);
@@ -6158,20 +6285,333 @@
         } catch {}
       });
 
-      // Swipe down on Now Playing header/art to smoothly close
+      // Smooth left/right swipe on Now Playing cover art to skip to Next / Previous track
+      let artSwipeTracking = false;
+      let artSwipeAxis = ""; // "" | "x" | "y"
+      let artSwipeTouchId = null;
+      let artSwipeStartX = 0;
+      let artSwipeStartY = 0;
+      let artSwipeLastDx = 0;
+      let artSwipeTrail = []; // [{ x, t }] over last 100ms for accurate 60Hz/120Hz release velocity
+      let artSwipeIsMouse = false;
+      let artSwipeActive = false;
+      let artSwipePrewarmedDir = 0; // -1 = next, 1 = prev
+      let lastArtTouchTs = 0;
+      let npTouchActive = false;
+      let npTouchId = null;
+      let npTouchX = 0;
       let npTouchY = 0;
+
+      function canSwipeNextTrack() {
+        return state.queue.length > 0 && (
+          state.repeat ||
+          (state.shuffle && state.queue.length > 1) ||
+          state.currentIndex + 1 < state.queue.length
+        );
+      }
+
+      function canSwipePrevTrack() {
+        return state.queue.length > 0 && state.currentIndex > 0;
+      }
+
+      function canRestartCurrentTrack() {
+        const cur = currentTrack();
+        if (!state.queue.length || (cur && cur.isLive)) return false;
+        if (state.playbackMode === "audio") return audio.currentTime > 3;
+        if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+          return ytPlayer.getCurrentTime() > 3;
+        }
+        return false;
+      }
+
+      function findTouchById(touchList, id) {
+        if (id === null || !touchList) return null;
+        for (let i = 0; i < touchList.length; i++) {
+          if (touchList[i].identifier === id) return touchList[i];
+        }
+        return null;
+      }
+
+      function resetArtSwipeVisuals(immediate = false, skipReflow = false) {
+        artSwipeTracking = false;
+        artSwipeAxis = "";
+        artSwipeTouchId = null;
+        artSwipeLastDx = 0;
+        artSwipeTrail = [];
+        artSwipeIsMouse = false;
+        artSwipeActive = false;
+        artSwipePrewarmedDir = 0;
+        if (immediate) stageArtBox.classList.add("art-instant");
+        stageArtBox.classList.remove("dragging");
+        stageArtBox.style.transform = "";
+        stageArtBox.style.opacity = "";
+        stageArtBox.style.transition = "";
+        if (immediate && !skipReflow) {
+          void stageArtBox.offsetWidth;
+          stageArtBox.classList.remove("art-instant");
+        }
+      }
+
+      function commitPendingArtSwipe() {
+        if (!artSwipeCommitTimer) return;
+        clearTimeout(artSwipeCommitTimer);
+        artSwipeCommitTimer = null;
+        const action = artSwipePendingAction;
+        artSwipePendingAction = "";
+        artSwipeActive = false;
+        const beforeToken = state.playToken;
+        if (action === "next") playNext();
+        else if (action === "prev") playPrev(true);
+        if (state.playToken === beforeToken) resetArtSwipeVisuals(false);
+      }
+
+      function beginArtSwipe(clientX, clientY, isMouse, touchId = null) {
+        // If user starts a second rapid swipe during the 95ms exit slide, commit the previous skip immediately!
+        if (artSwipeCommitTimer) commitPendingArtSwipe();
+        if (!currentTrack() || !state.queue.length) return false;
+        if (stageArtBox.style.display === "none") return false;
+        // Cancel any in-flight incoming glide animation so rapid back-to-back swipes feel instantaneous
+        cancelArtEnterAnim();
+        stageArtBox.classList.remove("art-instant", "switching", "slide-next", "slide-prev");
+        const now = performance.now();
+        artSwipeTracking = true;
+        artSwipeAxis = "";
+        artSwipeTouchId = touchId;
+        artSwipeStartX = clientX;
+        artSwipeStartY = clientY;
+        artSwipeLastDx = 0;
+        artSwipeTrail = [{ x: 0, t: now }];
+        artSwipeIsMouse = isMouse;
+        artSwipeActive = false;
+        artSwipePrewarmedDir = 0;
+        return true;
+      }
+
+      function moveArtSwipe(clientX, clientY, ev) {
+        if (!artSwipeTracking) return;
+        const dx = clientX - artSwipeStartX;
+        const dy = clientY - artSwipeStartY;
+
+        if (!artSwipeAxis) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          if (Math.abs(dx) > Math.abs(dy) * 1.12) {
+            artSwipeAxis = "x";
+            artSwipeActive = true;
+            // Cancel drawer swipe-down tracking immediately so horizontal drags can never trigger drawer close on touchend
+            npTouchActive = false;
+            npTouchX = 0;
+            npTouchY = 0;
+            stageArtBox.classList.add("dragging");
+          } else {
+            artSwipeAxis = "y";
+            artSwipeTracking = false;
+            artSwipeTouchId = null;
+            artSwipeTrail = [];
+            return;
+          }
+        }
+
+        if (artSwipeAxis !== "x") return;
+        if (ev && ev.cancelable) ev.preventDefault();
+
+        const now = performance.now();
+        artSwipeLastDx = dx;
+        artSwipeTrail.push({ x: dx, t: now });
+        while (artSwipeTrail.length > 2 && (now - artSwipeTrail[0].t > 100 || artSwipeTrail.length > 8)) {
+          artSwipeTrail.shift();
+        }
+
+        // Opportunistically warm the target track as soon as horizontal drag direction is clear
+        if (dx > 18 && artSwipePrewarmedDir !== 1 && canSwipePrevTrack()) {
+          artSwipePrewarmedDir = 1;
+          prefetchTrackAudio(state.queue[state.currentIndex - 1]);
+        } else if (dx < -18 && artSwipePrewarmedDir !== -1 && canSwipeNextTrack()) {
+          artSwipePrewarmedDir = -1;
+          const nextIdx = getUpcomingQueueIndex(state.currentIndex);
+          if (nextIdx >= 0 && state.queue[nextIdx]) prefetchTrackAudio(state.queue[nextIdx]);
+        }
+
+        const artW = stageArtBox.offsetWidth || 320;
+        const canGo = dx < 0 ? canSwipeNextTrack() : (canSwipePrevTrack() || canRestartCurrentTrack());
+        const visDx = canGo
+          ? Math.max(-artW * 0.85, Math.min(artW * 0.85, dx))
+          : Math.max(-52, Math.min(52, dx * 0.26));
+        const ratio = Math.min(1, Math.abs(visDx) / artW);
+        const rot = (visDx / artW) * 4.5;
+        const scale = 1 - ratio * 0.05;
+        const opacity = canGo ? Math.max(0.55, 1 - ratio * 0.42) : Math.max(0.88, 1 - ratio * 0.15);
+
+        stageArtBox.style.transform = `translate3d(${visDx.toFixed(1)}px, 0, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+        stageArtBox.style.opacity = opacity.toFixed(3);
+      }
+
+      function computeArtSwipeVelocity(now) {
+        if (artSwipeTrail.length < 2) return 0;
+        const newest = artSwipeTrail[artSwipeTrail.length - 1];
+        if (now - newest.t > 110) return 0; // User dragged, then held still before releasing
+        const oldest = artSwipeTrail[0];
+        const dt = Math.max(16, newest.t - oldest.t);
+        return (newest.x - oldest.x) / dt;
+      }
+
+      function finishArtSwipe(cancelled = false) {
+        if (!artSwipeTracking && !artSwipeActive) return;
+        const wasHorizontal = artSwipeAxis === "x";
+        const dx = artSwipeLastDx;
+        const recentVelocity = computeArtSwipeVelocity(performance.now());
+        const sameDirFlick = (dx < 0 && recentVelocity <= -0.35) || (dx > 0 && recentVelocity >= 0.35);
+
+        artSwipeTracking = false;
+        artSwipeAxis = "";
+        artSwipeTouchId = null;
+        artSwipeTrail = [];
+        artSwipeIsMouse = false;
+        npTouchActive = false;
+        npTouchX = 0;
+        npTouchY = 0;
+
+        if (!wasHorizontal || cancelled) {
+          resetArtSwipeVisuals(false);
+          return;
+        }
+
+        const artW = stageArtBox.offsetWidth || 320;
+        const passed = Math.abs(dx) >= Math.min(82, artW * 0.24) || (Math.abs(dx) >= 34 && sameDirFlick);
+
+        // Swipe left -> Next track
+        if (passed && dx < 0 && canSwipeNextTrack()) {
+          unlockAudioForMobile();
+          stageArtBox.classList.remove("dragging");
+          stageArtBox.style.transition = "transform 0.11s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.10s ease";
+          stageArtBox.style.transform = `translate3d(${-Math.round(artW * 0.42)}px, 0, 0) rotate(-3deg) scale(0.92)`;
+          stageArtBox.style.opacity = "0";
+          artSwipePendingAction = "next";
+          artSwipeCommitTimer = setTimeout(commitPendingArtSwipe, 95);
+          return;
+        }
+
+        // Swipe right -> Previous track (or restart from 0:00 if on the first track)
+        if (passed && dx > 0 && canSwipePrevTrack()) {
+          unlockAudioForMobile();
+          stageArtBox.classList.remove("dragging");
+          stageArtBox.style.transition = "transform 0.11s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.10s ease";
+          stageArtBox.style.transform = `translate3d(${Math.round(artW * 0.42)}px, 0, 0) rotate(3deg) scale(0.92)`;
+          stageArtBox.style.opacity = "0";
+          artSwipePendingAction = "prev";
+          artSwipeCommitTimer = setTimeout(commitPendingArtSwipe, 95);
+          return;
+        }
+
+        if (passed && dx > 0 && canRestartCurrentTrack()) {
+          unlockAudioForMobile();
+          playPrev(false);
+        }
+
+        // Spring smoothly back to center
+        resetArtSwipeVisuals(false);
+      }
+
+      stageArtBox.addEventListener("dragstart", (e) => e.preventDefault());
+      stageArtBox.addEventListener("touchstart", (e) => {
+        lastArtTouchTs = performance.now();
+        if (e.touches.length > 1) {
+          if (artSwipeTracking || artSwipeActive) finishArtSwipe(true);
+          return;
+        }
+        const t = e.touches[0];
+        if (t) beginArtSwipe(t.clientX, t.clientY, false, t.identifier);
+      }, { passive: true });
+      stageArtBox.addEventListener("touchmove", (e) => {
+        if (!artSwipeTracking || artSwipeIsMouse) return;
+        if (e.touches.length > 1) {
+          finishArtSwipe(true);
+          return;
+        }
+        const t = findTouchById(e.touches, artSwipeTouchId);
+        if (t) moveArtSwipe(t.clientX, t.clientY, e);
+      }, { passive: false });
+      stageArtBox.addEventListener("touchend", (e) => {
+        if (artSwipeIsMouse || artSwipeTouchId === null) return;
+        if (findTouchById(e.changedTouches, artSwipeTouchId)) {
+          finishArtSwipe(false);
+        }
+      }, { passive: true });
+      stageArtBox.addEventListener("touchcancel", (e) => {
+        if (artSwipeIsMouse || artSwipeTouchId === null) return;
+        if (findTouchById(e.changedTouches, artSwipeTouchId)) {
+          finishArtSwipe(true);
+        }
+      }, { passive: true });
+
+      // Mouse drag support for desktop & tablet mouse users (ignoring ghost mousedown right after touch)
+      stageArtBox.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || performance.now() - lastArtTouchTs < 500) return;
+        if (beginArtSwipe(e.clientX, e.clientY, true, null)) {
+          e.preventDefault();
+        }
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!artSwipeTracking || !artSwipeIsMouse) return;
+        if ((e.buttons & 1) === 0) {
+          finishArtSwipe(true);
+          return;
+        }
+        moveArtSwipe(e.clientX, e.clientY, e);
+      });
+      window.addEventListener("mouseup", () => {
+        if (artSwipeIsMouse) finishArtSwipe(false);
+      });
+      window.addEventListener("blur", () => {
+        if (artSwipeIsMouse && (artSwipeTracking || artSwipeActive)) finishArtSwipe(true);
+      });
+
+      // Swipe down on Now Playing header/art to smoothly close (tracks single touch ID; ignores multi-touch, cover swipes, seekbar drags & lyrics/queue scrolling)
       playerDrawer.addEventListener("touchstart", (e) => {
-        if (playerDrawer.scrollTop <= 2 && e.touches.length === 1) {
+        if (
+          playerDrawer.scrollTop <= 2 &&
+          e.touches.length === 1 &&
+          !e.target.closest('input[type="range"]') &&
+          !e.target.closest("#npPanelCard")
+        ) {
+          npTouchActive = true;
+          npTouchId = e.touches[0].identifier;
+          npTouchX = e.touches[0].clientX;
           npTouchY = e.touches[0].clientY;
         } else {
+          npTouchActive = false;
+          npTouchId = null;
+          npTouchX = 0;
           npTouchY = 0;
         }
       }, { passive: true });
-      playerDrawer.addEventListener("touchend", (e) => {
-        if (npTouchY && e.changedTouches.length === 1) {
-          if (e.changedTouches[0].clientY - npTouchY > 95) openDrawer(false);
+      playerDrawer.addEventListener("touchmove", (e) => {
+        if (!npTouchActive) return;
+        if (e.touches.length > 1 || playerDrawer.scrollTop > 4) {
+          npTouchActive = false;
+          npTouchId = null;
         }
+      }, { passive: true });
+      playerDrawer.addEventListener("touchend", (e) => {
+        if (!npTouchActive || npTouchId === null) return;
+        const t = findTouchById(e.changedTouches, npTouchId);
+        if (!t) return;
+        if (!artSwipeActive && playerDrawer.scrollTop <= 2) {
+          const dy = t.clientY - npTouchY;
+          const dx = Math.abs(t.clientX - npTouchX);
+          if (dy > 95 && dy > dx * 1.4) openDrawer(false);
+        }
+        npTouchActive = false;
+        npTouchId = null;
+        npTouchX = 0;
         npTouchY = 0;
+      }, { passive: true });
+      playerDrawer.addEventListener("touchcancel", (e) => {
+        if (npTouchId === null || findTouchById(e.changedTouches, npTouchId)) {
+          npTouchActive = false;
+          npTouchId = null;
+          npTouchX = 0;
+          npTouchY = 0;
+        }
       }, { passive: true });
 
       document.querySelectorAll(".drawer-tab").forEach((tb) => {
@@ -6182,17 +6622,23 @@
         bar.addEventListener("pointerdown", () => { isSeeking = true; });
         bar.addEventListener("touchstart", () => { isSeeking = true; }, { passive: true });
         bar.addEventListener("pointerup", () => { isSeeking = false; });
+        bar.addEventListener("pointercancel", () => { isSeeking = false; });
         bar.addEventListener("touchend", () => { isSeeking = false; }, { passive: true });
+        bar.addEventListener("touchcancel", () => { isSeeking = false; }, { passive: true });
         bar.addEventListener("change", () => { isSeeking = false; seekTo(Number(bar.value)); });
       });
       seekBar.addEventListener("input", () => {
+        const cur = currentTrack();
+        if (!cur || cur.isLive) return;
         const v = Number(seekBar.value);
         const dur = Number(seekBar.max) || 0;
         curTime.textContent = fmtTime(v);
         npCurTime.textContent = fmtTime(v);
+        npSeekBar.value = String(v);
         if (dur > 0) {
           const pct = Math.min(100, (v / dur) * 100);
           seekBar.style.background = `linear-gradient(to right, #22c55e ${pct}%, rgba(255,255,255,0.18) ${pct}%)`;
+          npSeekBar.style.background = `linear-gradient(to right, #ffffff ${pct}%, rgba(255,255,255,0.24) ${pct}%)`;
         }
         seekTo(v);
       });
@@ -6250,6 +6696,9 @@
         $("smoothTransitionsToggle").checked = state.smoothTransitions;
         $("autoPlaySearchToggle").checked = state.autoPlaySearch;
         $("pauseHistoryToggle").checked = state.pauseHistory;
+        if (!state.sleepTimerEnd || state.sleepTimerEnd <= Date.now()) {
+          $("sleepTimerSelect").value = "0";
+        }
         updateSleepTimerLabel();
         const updSec = $("appUpdateSection");
         if (updSec) {
@@ -6356,7 +6805,17 @@
         state.sleepTimerEnd = Date.now() + mins * 60000;
         updateSleepTimerLabel();
         sleepTimerId = setTimeout(() => {
-          stopAllPlayback();
+          sleepTimerId = null;
+          state.playToken++;
+          isLoadingTrack = false;
+          clearBufferingDelay();
+          if (artSwipeCommitTimer) {
+            clearTimeout(artSwipeCommitTimer);
+            artSwipeCommitTimer = null;
+            artSwipePendingAction = "";
+            resetArtSwipeVisuals(true);
+          }
+          stopAllPlayback(true);
           setPlayIcon(false);
           state.sleepTimerEnd = 0;
           $("sleepTimerSelect").value = "0";
@@ -6454,8 +6913,9 @@
       function mergeTrackLists(existing, incoming, maxItems = 0) {
         const seen = new Set();
         const merged = [];
-        for (const t of [...existing, ...incoming]) {
-          if (!t || !t.id || !t.source) continue;
+        for (const rawT of [...existing, ...incoming]) {
+          const t = sanitizeTrackForStorage(rawT);
+          if (!t) continue;
           const k = trackKey(t);
           if (seen.has(k)) continue;
           seen.add(k);
@@ -6561,6 +7021,12 @@
         CUSTOM_AUDIO_API = String(window.MusicXAndroid.getLocalApiUrl()).trim().replace(/\/$/, "");
       }
       window.__musicXAction = (action) => {
+        if (artSwipeCommitTimer && (action === "play" || action === "pause")) {
+          clearTimeout(artSwipeCommitTimer);
+          artSwipeCommitTimer = null;
+          artSwipePendingAction = "";
+          resetArtSwipeVisuals(false);
+        }
         if (action === "play") {
           if (state.playbackMode === "audio") {
             if (!audio.src || audio.src === SILENT_WAV) {
@@ -6575,6 +7041,7 @@
             });
           } else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.playVideo) {
             ytPlayer.playVideo();
+            setPlayIcon(true);
           }
         } else if (action === "pause") {
           if (state.playbackMode === "audio") {
@@ -6584,11 +7051,12 @@
             setPlayIcon(false);
           } else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.pauseVideo) {
             ytPlayer.pauseVideo();
+            setPlayIcon(false);
           }
         } else if (action === "next") {
           playNext();
         } else if (action === "prev") {
-          playPrev();
+          playPrev(false);
         }
       };
       window.__musicXHandleBack = () => {

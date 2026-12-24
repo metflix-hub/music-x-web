@@ -1,4 +1,4 @@
-const CACHE_NAME = "music-x-shell-v15";
+const CACHE_NAME = "music-x-shell-v20";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -44,6 +44,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });
