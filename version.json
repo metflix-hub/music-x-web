@@ -1,0 +1,11 @@
+{
+  "version": "1.2.0",
+  "versionCode": 4,
+  "downloadUrl": "https://github.com/metflix-hub/music-x-android/releases/latest/download/Music-X-v1.0.apk",
+  "forceUpdate": false,
+  "changelog": [
+    "In-app auto-updater with live green download progress & one-tap install",
+    "New crisp pixelated green-on-black Music X icon & Android 12+ splash screen",
+    "Dual-deck crossfade & pre-buffering for smoother song switching"
+  ]
+}
