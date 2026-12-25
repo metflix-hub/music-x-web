@@ -1,4 +1,4 @@
-const CACHE_NAME = "music-x-shell-v20";
+const CACHE_NAME = "music-x-shell-v22";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -35,8 +35,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const isHtmlNav =
+    req.mode === "navigate" ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith(".html");
+
   event.respondWith(
-    fetch(req)
+    fetch(isHtmlNav ? req.url : req, isHtmlNav ? { cache: "no-cache" } : undefined)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
@@ -44,6 +49,10 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((hit) =>
+          hit || (isHtmlNav ? caches.match("./index.html", { ignoreSearch: true }) : undefined)
+        )
+      )
   );
 });

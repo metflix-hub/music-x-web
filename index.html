@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#020302" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Music X" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%23000000%22%2F%3E%3Cpath%20fill%3D%22%2302E200%22%20shape-rendering%3D%22crispEdges%22%20d%3D%22M12%2C47H14V45H16V43H24V17H30V15H38V13H46V11H52V47H50V49H48V51H40V49H36V43H38V41H40V39H48V23H40V25H32V27H28V51H26V53H24V55H16V53H12Z%22%2F%3E%3C%2Fsvg%3E" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
@@ -40,7 +43,8 @@
       color: var(--text);
       font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
       min-height: 100vh;
-      overflow-x: hidden;
+      min-height: 100dvh;
+      overflow-x: clip;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -80,6 +84,7 @@
       z-index: 1;
       display: flex;
       min-height: 100vh;
+      min-height: 100dvh;
     }
 
     /* Left Navigation Rail (YouTube Music Desktop/Tablet) */
@@ -87,8 +92,10 @@
       position: fixed;
       top: 0;
       left: 0;
-      bottom: var(--player-h);
+      bottom: calc(var(--player-h) + env(safe-area-inset-bottom, 0px));
       width: var(--rail-w);
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
       background: #040705;
       border-right: 1px solid var(--border);
       display: flex;
@@ -96,6 +103,7 @@
       z-index: 30;
       transition: width 0.2s ease, transform 0.22s ease;
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     body.rail-collapsed .sidebar { width: 72px; }
@@ -256,14 +264,15 @@
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 25;
-      height: var(--topbar-h);
-      padding: 0 32px;
+      z-index: 65;
+      min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       background: rgba(2, 5, 3, 0.76);
+      -webkit-backdrop-filter: blur(18px);
       backdrop-filter: blur(18px);
       border-bottom: 1px solid transparent;
       transition: background 0.2s ease, border-color 0.2s ease;
@@ -274,7 +283,7 @@
       border-bottom-color: var(--border);
     }
 
-    .mobile-logo-wrap { display: none; align-items: center; gap: 8px; }
+    .mobile-logo-wrap { display: none; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .search-shell {
       flex: 1;
@@ -299,6 +308,9 @@
     .search-shell svg { width: 19px; height: 19px; fill: var(--text-sec); flex-shrink: 0; }
 
     .search-shell input {
+      -webkit-appearance: none;
+      appearance: none;
+      border-radius: 0;
       flex: 1;
       min-width: 0;
       background: transparent;
@@ -306,6 +318,14 @@
       outline: none;
       font-size: 16px;
       color: #fff;
+    }
+
+    .search-shell input::-webkit-search-decoration,
+    .search-shell input::-webkit-search-cancel-button,
+    .search-shell input::-webkit-search-results-button,
+    .search-shell input::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
     }
 
     .search-shell input::placeholder { color: var(--text-sec); }
@@ -348,7 +368,9 @@
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
       z-index: 75;
       max-height: 70vh;
+      max-height: min(60dvh, 440px);
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 6px 0;
     }
 
@@ -471,7 +493,7 @@
     .toast-bar {
       display: none;
       position: fixed;
-      top: calc(env(safe-area-inset-top) + 14px);
+      top: calc(env(safe-area-inset-top, 0px) + 14px);
       left: 50%;
       transform: translateX(-50%);
       width: min(calc(100vw - 28px), 520px);
@@ -486,6 +508,7 @@
       border: 1px solid rgba(255, 68, 92, 0.5);
       color: #ffd1d8;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
     }
 
@@ -773,6 +796,7 @@
       align-items: center;
       justify-content: center;
       font-size: 15px;
+      -webkit-backdrop-filter: blur(4px);
       backdrop-filter: blur(4px);
       transition: transform 0.15s ease, background 0.15s ease;
     }
@@ -817,6 +841,7 @@
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.02em;
+      -webkit-backdrop-filter: blur(6px);
       backdrop-filter: blur(6px);
     }
 
@@ -833,6 +858,7 @@
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
+      -webkit-backdrop-filter: blur(6px);
       backdrop-filter: blur(6px);
     }
 
@@ -889,7 +915,9 @@
       flex-direction: column;
       gap: 2px;
       max-height: 46vh;
+      max-height: 46dvh;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding-right: 2px;
     }
     .album-track-num {
@@ -1044,14 +1072,14 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: var(--player-h);
+      height: calc(var(--player-h) + env(safe-area-inset-bottom, 0px));
       background: #0c120e;
       border-top: 1px solid rgba(34, 197, 94, 0.16);
       z-index: 60;
       display: grid;
       grid-template-columns: 1fr minmax(200px, 1.5fr) 1fr;
       align-items: center;
-      padding: 0 18px;
+      padding: 0 max(18px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(18px, env(safe-area-inset-left, 0px));
       gap: 12px;
       box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.78);
     }
@@ -1157,17 +1185,25 @@
       background: linear-gradient(180deg, var(--np-top) 0%, var(--np-mid) 52%, #050a07 100%);
       z-index: 70;
       transform: translateY(105%);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.6s ease;
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.6s ease, visibility 0s linear 0.32s;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
       overflow-x: hidden;
+      overscroll-behavior: contain;
       width: 100%;
       max-width: 100vw;
-      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     }
 
-    .player-drawer.open { transform: translateY(0); }
+    .player-drawer.open {
+      transform: translateY(0);
+      visibility: visible;
+      pointer-events: auto;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.6s ease, visibility 0s linear 0s;
+    }
 
     .np-header {
       display: flex;
@@ -1512,8 +1548,10 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 16px;
       overflow: hidden;
+      -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
       max-height: calc(100vh - 110px);
+      max-height: calc(100dvh - 110px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
 
     .drawer-tabs {
@@ -1542,6 +1580,7 @@
     .drawer-body {
       flex: 1;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 14px 12px;
       min-height: 220px;
     }
@@ -1573,8 +1612,8 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: calc(56px + env(safe-area-inset-bottom));
-      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(56px + env(safe-area-inset-bottom, 0px));
+      padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
       background: #080d0a;
       border-top: 1px solid var(--border);
       z-index: 55;
@@ -1603,7 +1642,8 @@
       background: rgba(0, 0, 0, 0.78);
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      overscroll-behavior: contain;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     }
 
     .modal-backdrop.open { display: flex; }
@@ -1619,7 +1659,9 @@
       flex-direction: column;
       gap: 14px;
       max-height: 90vh;
+      max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .modal label { font-size: 12px; color: var(--text-sec); display: block; margin-bottom: 6px; }
@@ -1742,7 +1784,10 @@
 
     /* Responsive Breakpoints (Tablet & Phone) */
     @media (max-width: 960px) {
-      .topbar { padding: 0 14px; }
+      .topbar {
+        padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+        gap: 10px;
+      }
       .page-inner { padding: 14px 14px 24px; }
       .np-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -1755,14 +1800,27 @@
 
     @media (max-width: 720px) {
       .sidebar { display: none; }
-      .main-wrap { margin-left: 0 !important; padding-bottom: calc(146px + env(safe-area-inset-bottom)); }
+      .main-wrap { margin-left: 0 !important; padding-bottom: calc(146px + env(safe-area-inset-bottom, 0px)); }
       .mobile-logo-wrap { display: flex; }
+      .topbar {
+        padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+        gap: 8px;
+      }
+      .search-shell { padding: 0 6px 0 10px; gap: 6px; }
+      .search-go-btn { padding: 5px 10px; }
+      .search-wrap { position: static; }
+      .search-suggest-box {
+        top: calc(100% + 4px);
+        left: max(12px, env(safe-area-inset-left, 0px));
+        right: max(12px, env(safe-area-inset-right, 0px));
+        max-height: min(56dvh, 380px);
+      }
       .mobile-bottom-nav { display: grid; }
       .ytm-player-bar {
-        bottom: calc(56px + env(safe-area-inset-bottom));
+        bottom: calc(56px + env(safe-area-inset-bottom, 0px));
         height: 64px;
         grid-template-columns: 1fr auto;
-        padding: 0 12px;
+        padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
       }
       .bar-left { display: none; }
       .bar-center { justify-content: flex-start; }
@@ -2656,6 +2714,7 @@
       // Tiny silent WAV used synchronously on mobile tap so iOS Safari keeps autoplay unlocked across async fetches
       const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
       const IS_IOS_SAFARI = /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
         (/Safari/i.test(navigator.userAgent) && !/Chrome|CriOS|FxiOS|Android/i.test(navigator.userAgent));
       let audioGestureUnlocked = false;
       let isUnlockingAudio = false;
@@ -2719,6 +2778,7 @@
       let dynamicPipedCache = null;
       let dynamicInvidiousCache = null;
       let CUSTOM_AUDIO_API = "";
+      let remoteApiDownUntil = 0;
       let lastGoodPiped = null;
       let lastGoodInvidious = null;
       const ytStreamCache = new Map(); // videoId -> { url, ts }
@@ -3199,13 +3259,15 @@
       }
 
       async function searchYouTubeMusic(query, limit = 12) {
-        if (CUSTOM_AUDIO_API) {
+        const isLocalAndroidApi = Boolean(window.MusicXAndroid && CUSTOM_AUDIO_API);
+        if (CUSTOM_AUDIO_API && (isLocalAndroidApi || Date.now() >= remoteApiDownUntil)) {
           try {
             const data = await fetchJson(
               `${CUSTOM_AUDIO_API}/search?q=${encodeURIComponent(query)}&limit=${limit}`,
               {},
-              12000
+              isLocalAndroidApi ? 10000 : 4500
             );
+            remoteApiDownUntil = 0;
             const list = (data && Array.isArray(data.results)) ? data.results : [];
             if (list.length) {
               const fmtParam = IS_IOS_SAFARI ? "m4a" : "opus";
@@ -3217,7 +3279,14 @@
                 downloadUrl: `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(it.id)}?fmt=m4a`
               }));
             }
-          } catch {}
+          } catch {
+            if (!isLocalAndroidApi) {
+              remoteApiDownUntil = Date.now() + 45000;
+              fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" })
+                .then((r) => { if (r && r.ok) remoteApiDownUntil = 0; })
+                .catch(() => {});
+            }
+          }
         }
 
         const [pipedList, invList] = await Promise.all([
@@ -3292,7 +3361,8 @@
 
       async function resolveYouTubeDirectAudio(videoId) {
         if (!videoId) return null;
-        if (CUSTOM_AUDIO_API) {
+        const isLocalAndroidApi = Boolean(window.MusicXAndroid && CUSTOM_AUDIO_API);
+        if (CUSTOM_AUDIO_API && (isLocalAndroidApi || Date.now() >= remoteApiDownUntil)) {
           const fmtParam = IS_IOS_SAFARI ? "m4a" : "opus";
           return `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(videoId)}?fmt=${fmtParam}`;
         }
@@ -5998,8 +6068,10 @@
       }
 
       searchInput.addEventListener("focus", () => {
-        if (!searchInput.value.trim()) renderHistorySuggestions();
+        const val = searchInput.value.trim();
+        if (!val) renderHistorySuggestions();
         else if (searchSuggestBox.children.length) searchSuggestBox.classList.add("open");
+        else if (val.length >= 2 && !parseExternalUrl(val)) triggerLiveSuggestions(val);
       });
 
       searchInput.addEventListener("input", () => {
@@ -7013,7 +7085,9 @@
       }
 
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js")
+          .then((reg) => { if (reg && typeof reg.update === "function") reg.update().catch(() => {}); })
+          .catch(() => {});
       }
 
       // Native Android APK bridge (On-device NewPipeExtractor + Notification Controls + Back button)
