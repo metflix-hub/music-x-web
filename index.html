@@ -2492,10 +2492,13 @@
       const STORAGE_PLAYLISTS = "music_x_ytm_playlists_v1";
       const STORAGE_SETTINGS = "music_x_ytm_settings_v1";
       const STORAGE_SEARCH_HIST = "music_x_ytm_search_hist_v1";
+      const STORAGE_HOME_CACHE = "music_x_ytm_home_cache_v1";
 
       let DEFAULT_SAAVN_MIRRORS = [
         "https://saavn.sumit.co",
-        "https://jiosaavn-api-privatecvc2.vercel.app"
+        "https://jio.shnwaz.dev",
+        "https://jiosaavn-api-privatecvc2.vercel.app",
+        "https://api-jio-saavan.vercel.app"
       ];
 
       let DEFAULT_INVIDIOUS_INSTANCES = [
@@ -3105,82 +3108,233 @@
         };
       }
 
-      async function searchSaavn(query, limit = 16) {
-        const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
-        for (const base of mirrors) {
-          try {
-            const json = await fetchJson(
-              `${base}/api/search/songs?query=${encodeURIComponent(query)}&limit=${limit}`,
-              {},
-              7500
-            );
-            const rawList = (json && json.data && json.data.results) || [];
-            if (!Array.isArray(rawList) || !rawList.length) continue;
-            return rawList.map(mapSaavnSong).filter(Boolean);
-          } catch {}
+      let lastGoodSaavnMirror = "";
+      const saavnMirrorDownUntil = new Map(); // mirrorUrl -> timestamp ms
+      let saavnInFlight = 0;
+      const saavnHighQueue = [];
+      const saavnNormalQueue = [];
+      const SAAVN_MAX_CONCURRENT = 4;
+
+      function drainSaavnQueues() {
+        while (saavnHighQueue.length && saavnInFlight < SAAVN_MAX_CONCURRENT + 2) {
+          const fn = saavnHighQueue.shift();
+          if (fn) fn();
         }
-        return [];
+        while (saavnNormalQueue.length && saavnInFlight < SAAVN_MAX_CONCURRENT) {
+          const fn = saavnNormalQueue.shift();
+          if (fn) fn();
+        }
       }
 
-      async function searchSaavnAlbums(query, limit = 6) {
-        const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
-        for (const base of mirrors) {
-          try {
-            const json = await fetchJson(
-              `${base}/api/search/albums?query=${encodeURIComponent(query)}&limit=${limit}`,
-              {},
-              7500
-            );
-            const rawList = (json && json.data && json.data.results) || [];
-            if (!Array.isArray(rawList) || !rawList.length) continue;
+      function runSaavnSlot(task, highPriority = false) {
+        return new Promise((resolve, reject) => {
+          const execute = () => {
+            saavnInFlight++;
+            Promise.resolve()
+              .then(task)
+              .then(resolve, reject)
+              .finally(() => {
+                saavnInFlight--;
+                drainSaavnQueues();
+              });
+          };
+          const cap = highPriority ? SAAVN_MAX_CONCURRENT + 2 : SAAVN_MAX_CONCURRENT;
+          if (saavnInFlight < cap && (!saavnHighQueue.length || highPriority)) {
+            execute();
+          } else if (highPriority) {
+            saavnHighQueue.push(execute);
+          } else {
+            saavnNormalQueue.push(execute);
+          }
+        });
+      }
 
-            return rawList
-              .map((a) => {
-                if (!a || !a.id) return null;
-                const primary = (a.artists && Array.isArray(a.artists.primary)) ? a.artists.primary : [];
-                const artists = primary.map((x) => decodeHtml(x && x.name)).filter(Boolean);
-                const artwork = pickMedia(a.image, "500x500");
-                return {
-                  id: String(a.id),
-                  source: "saavn-album",
-                  name: decodeHtml(a.name || a.title || "Album"),
-                  artist: artists.length ? artists.join(", ") : decodeHtml(a.primaryArtists || a.description || "Various Artists"),
-                  year: String(a.year || ""),
-                  language: String(a.language || ""),
-                  artwork
-                };
-              })
-              .filter(Boolean);
-          } catch {}
+      let ytSearchInFlight = 0;
+      const ytSearchHighQueue = [];
+      const ytSearchNormalQueue = [];
+      const YT_SEARCH_MAX_CONCURRENT = 5;
+
+      function drainYtSearchQueues() {
+        while (ytSearchHighQueue.length && ytSearchInFlight < YT_SEARCH_MAX_CONCURRENT + 3) {
+          const fn = ytSearchHighQueue.shift();
+          if (fn) fn();
         }
-        return [];
+        while (ytSearchNormalQueue.length && ytSearchInFlight < YT_SEARCH_MAX_CONCURRENT) {
+          const fn = ytSearchNormalQueue.shift();
+          if (fn) fn();
+        }
+      }
+
+      function runYtSearchSlot(task, highPriority = false) {
+        return new Promise((resolve, reject) => {
+          const execute = () => {
+            ytSearchInFlight++;
+            Promise.resolve()
+              .then(task)
+              .then(resolve, reject)
+              .finally(() => {
+                ytSearchInFlight--;
+                drainYtSearchQueues();
+              });
+          };
+          const cap = highPriority ? YT_SEARCH_MAX_CONCURRENT + 3 : YT_SEARCH_MAX_CONCURRENT;
+          if (ytSearchInFlight < cap && (!ytSearchHighQueue.length || highPriority)) {
+            execute();
+          } else if (highPriority) {
+            ytSearchHighQueue.push(execute);
+          } else {
+            ytSearchNormalQueue.push(execute);
+          }
+        });
+      }
+
+      function getOrderedSaavnMirrors(highPriority = false) {
+        const all = [];
+        [lastGoodSaavnMirror, state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS].forEach((u) => {
+          const clean = String(u || "").trim().replace(/\/$/, "");
+          if (clean && !all.includes(clean)) all.push(clean);
+        });
+        const now = Date.now();
+        const healthy = all.filter((u) => (saavnMirrorDownUntil.get(u) || 0) <= now);
+        if (healthy.length) return healthy;
+        // Circuit breaker: when ALL mirrors are in cooldown, background Home shelves fail fast (0ms -> YT fallback),
+        // while interactive user searches/taps probe only the 1 oldest-cooled mirror to detect recovery fast.
+        if (!highPriority) return [];
+        const oldest = [...all].sort((a, b) => (saavnMirrorDownUntil.get(a) || 0) - (saavnMirrorDownUntil.get(b) || 0));
+        return oldest.slice(0, 1);
+      }
+
+      async function saavnGetJson(path, timeoutMs = 5500, isValidData = null, highPriority = false) {
+        // Fast circuit-breaker short-circuit before even entering the wait queue
+        if (!highPriority && !getOrderedSaavnMirrors(false).length) return null;
+        return runSaavnSlot(async () => {
+          const mirrors = getOrderedSaavnMirrors(highPriority);
+          if (!mirrors.length) return null;
+          const effTimeout = highPriority && mirrors.length === 1 && (saavnMirrorDownUntil.get(mirrors[0]) || 0) > Date.now()
+            ? Math.min(timeoutMs, 3500)
+            : timeoutMs;
+          let emptyFallback = null;
+          for (const base of mirrors) {
+            try {
+              const json = await fetchJson(`${base}${path}`, {}, effTimeout);
+              if (!json || json.success === false) {
+                saavnMirrorDownUntil.set(base, Date.now() + 45000);
+                continue;
+              }
+              if (typeof isValidData === "function") {
+                if (isValidData(json)) {
+                  lastGoodSaavnMirror = base;
+                  saavnMirrorDownUntil.delete(base);
+                  return json;
+                }
+                if (!emptyFallback) emptyFallback = json;
+                continue;
+              }
+              lastGoodSaavnMirror = base;
+              saavnMirrorDownUntil.delete(base);
+              return json;
+            } catch {
+              // Cool down failing / rate-limited mirror for 45s so remaining shelf requests don't hang on it
+              saavnMirrorDownUntil.set(base, Date.now() + 45000);
+            }
+          }
+          return emptyFallback;
+        }, highPriority);
+      }
+
+      async function mapWithLimit(items, concurrency, fn, isCancelled = null) {
+        const results = new Array(items.length);
+        let cursor = 0;
+        const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+          while (cursor < items.length) {
+            if (isCancelled && isCancelled()) return;
+            const idx = cursor++;
+            try {
+              results[idx] = await fn(items[idx], idx);
+            } catch {
+              results[idx] = [];
+            }
+          }
+        });
+        await Promise.all(workers);
+        return results;
+      }
+
+      function hasSaavnResults(json) {
+        const list = (json && json.data && json.data.results) || (json && json.results);
+        return Array.isArray(list) && list.length > 0;
+      }
+
+      function hasSaavnAlbumSongs(json) {
+        const list = json && json.data && json.data.songs;
+        return Array.isArray(list) && list.length > 0;
+      }
+
+      async function searchSaavn(query, limit = 16, highPriority = false) {
+        const json = await saavnGetJson(
+          `/api/search/songs?query=${encodeURIComponent(query)}&limit=${limit}`,
+          highPriority ? 6000 : 4800,
+          hasSaavnResults,
+          highPriority
+        );
+        const rawList = (json && json.data && json.data.results) || (json && json.results) || [];
+        if (!Array.isArray(rawList) || !rawList.length) return [];
+        return rawList.map(mapSaavnSong).filter(Boolean);
+      }
+
+      async function searchSaavnAlbums(query, limit = 6, highPriority = false) {
+        const json = await saavnGetJson(
+          `/api/search/albums?query=${encodeURIComponent(query)}&limit=${limit}`,
+          highPriority ? 6000 : 4800,
+          hasSaavnResults,
+          highPriority
+        );
+        const rawList = (json && json.data && json.data.results) || (json && json.results) || [];
+        if (!Array.isArray(rawList) || !rawList.length) return [];
+
+        return rawList
+          .map((a) => {
+            if (!a || !a.id) return null;
+            const primary = (a.artists && Array.isArray(a.artists.primary)) ? a.artists.primary : [];
+            const artists = primary.map((x) => decodeHtml(x && x.name)).filter(Boolean);
+            const artwork = pickMedia(a.image, "500x500");
+            return {
+              id: String(a.id),
+              source: "saavn-album",
+              name: decodeHtml(a.name || a.title || "Album"),
+              artist: artists.length ? artists.join(", ") : decodeHtml(a.primaryArtists || a.description || "Various Artists"),
+              year: String(a.year || ""),
+              language: String(a.language || ""),
+              artwork
+            };
+          })
+          .filter(Boolean);
       }
 
       async function fetchSaavnAlbumTracks(album) {
         if (!album || !album.id) return [];
-        const cacheKey = `${album.id}::${state.streamQuality}`;
+        const cacheKey = `${album.source || "saavn-album"}::${album.id}::${state.streamQuality}`;
         if (albumTracksCache.has(cacheKey)) return albumTracksCache.get(cacheKey);
 
-        const mirrors = [state.saavnUrl, ...DEFAULT_SAAVN_MIRRORS.filter((m) => m !== state.saavnUrl)];
-        for (const base of mirrors) {
-          try {
-            const json = await fetchJson(
-              `${base}/api/albums?id=${encodeURIComponent(album.id)}`,
-              {},
-              8000
-            );
-            const rawSongs = (json && json.data && Array.isArray(json.data.songs)) ? json.data.songs : [];
-            const mapped = rawSongs.map(mapSaavnSong).filter(Boolean);
-            if (mapped.length) {
-              albumTracksCache.set(cacheKey, mapped);
-              return mapped;
-            }
-          } catch {}
+        if (album.source !== "yt-album") {
+          const json = await saavnGetJson(`/api/albums?id=${encodeURIComponent(album.id)}`, 6500, hasSaavnAlbumSongs, true);
+          const rawSongs = (json && json.data && Array.isArray(json.data.songs)) ? json.data.songs : [];
+          const mapped = rawSongs.map(mapSaavnSong).filter(Boolean);
+          if (mapped.length) {
+            albumTracksCache.set(cacheKey, mapped);
+            return mapped;
+          }
         }
 
-        // Resilient fallback: search songs matching album title + artist so every album card is always playable
-        const fallbackQuery = `${album.name} ${album.artist && album.artist !== "Various Artists" ? album.artist.split(",")[0] : ""}`.trim();
-        const fallbackTracks = deduplicateTracks(await searchSaavn(fallbackQuery, 14));
+        // Resilient fallback: search JioSaavn first, then YouTube Music so every album card is always playable
+        const artistHint = album.artist && !/^(Various Artists|YouTube Music|Album)$/i.test(album.artist)
+          ? album.artist.split(",")[0].trim()
+          : "";
+        const fallbackQuery = `${album.name} ${artistHint}`.trim();
+        let fallbackTracks = album.source === "yt-album" ? [] : deduplicateTracks(await searchSaavn(fallbackQuery, 14, true));
+        if (!fallbackTracks.length) {
+          fallbackTracks = deduplicateTracks(await searchYouTubeMusic(`${fallbackQuery} song`, 12, true));
+        }
         if (fallbackTracks.length) albumTracksCache.set(cacheKey, fallbackTracks);
         return fallbackTracks;
       }
@@ -3258,7 +3412,11 @@
         return (under || sorted[sorted.length - 1]).url;
       }
 
-      async function searchYouTubeMusic(query, limit = 12) {
+      async function searchYouTubeMusic(query, limit = 12, highPriority = false) {
+        return runYtSearchSlot(() => searchYouTubeMusicInner(query, limit), highPriority);
+      }
+
+      async function searchYouTubeMusicInner(query, limit = 12) {
         const isLocalAndroidApi = Boolean(window.MusicXAndroid && CUSTOM_AUDIO_API);
         if (CUSTOM_AUDIO_API && (isLocalAndroidApi || Date.now() >= remoteApiDownUntil)) {
           try {
@@ -3813,24 +3971,75 @@
         return deduplicateTracks(tracks);
       }
 
-      async function fetchDiverseShelf(queries, totalLimit, preferDirectSaavn = false) {
+      function homeCacheKey(moodKey) {
+        return `${moodKey}::${state.preferredSource}::${state.streamQuality}`;
+      }
+
+      function readHomeCache(moodKey) {
+        const all = loadJson(STORAGE_HOME_CACHE, {});
+        const entry = all && all[homeCacheKey(moodKey)];
+        if (!entry || !entry.ts || Date.now() - entry.ts > 6 * 60 * 60 * 1000) return null;
+        const cleanTracks = (arr) => Array.isArray(arr) ? arr.map(sanitizeTrackForStorage).filter(Boolean) : [];
+        const cleanAlbums = (arr) => Array.isArray(arr) ? arr.filter((a) => a && a.id && a.name) : [];
+        return {
+          ts: entry.ts,
+          qp: cleanTracks(entry.qp),
+          trending: cleanTracks(entry.trending),
+          ta: cleanAlbums(entry.ta),
+          s3: cleanTracks(entry.s3),
+          ba: cleanAlbums(entry.ba),
+          pi: cleanTracks(entry.pi),
+          s4: cleanTracks(entry.s4),
+          ga: cleanAlbums(entry.ga)
+        };
+      }
+
+      function writeHomeCacheShelf(moodKey, field, items, isAlbum = false) {
+        if (!Array.isArray(items) || !items.length) return;
+        const all = loadJson(STORAGE_HOME_CACHE, {});
+        const key = homeCacheKey(moodKey);
+        const cur = all[key] || { ts: Date.now() };
+        cur.ts = Date.now();
+        cur[field] = isAlbum
+          ? items.slice(0, 16)
+          : items.slice(0, 24).map(sanitizeTrackForStorage).filter(Boolean);
+        all[key] = cur;
+        // Keep only the 3 most recent mood caches so localStorage stays lightweight
+        const keys = Object.keys(all);
+        if (keys.length > 3) {
+          keys
+            .sort((a, b) => (all[a]?.ts || 0) - (all[b]?.ts || 0))
+            .slice(0, keys.length - 3)
+            .forEach((k) => delete all[k]);
+        }
+        saveJson(STORAGE_HOME_CACHE, all);
+      }
+
+      async function fetchDiverseShelf(queries, totalLimit, preferDirectSaavn = false, isCancelled = null) {
         if (!Array.isArray(queries) || !queries.length) return [];
         const perQuery = Math.max(4, Math.ceil((totalLimit * 1.5) / queries.length));
-        const groups = await Promise.all(queries.map((q) => fetchShelfTracks(q, perQuery, preferDirectSaavn)));
+        const groups = await mapWithLimit(queries, 3, (q) => fetchShelfTracks(q, perQuery, preferDirectSaavn), isCancelled);
+        if (isCancelled && isCancelled()) return [];
         const interleaved = [];
-        const maxLen = Math.max(0, ...groups.map((g) => g.length));
+        const maxLen = Math.max(0, ...groups.map((g) => (g ? g.length : 0)));
         for (let i = 0; i < maxLen; i++) {
           for (const g of groups) {
-            if (i < g.length) interleaved.push(g[i]);
+            if (g && i < g.length) interleaved.push(g[i]);
           }
         }
         return deduplicateTracks(interleaved).slice(0, totalLimit);
       }
 
-      async function fetchCuratedSongs(queries, totalLimit) {
+      async function fetchCuratedSongs(queries, totalLimit, isCancelled = null) {
         if (!Array.isArray(queries) || !queries.length) return [];
         const perQuery = queries.length >= 10 ? 4 : Math.max(4, Math.ceil((totalLimit * 1.5) / queries.length));
-        const groups = await Promise.all(queries.map((q) => searchSaavn(q, perQuery)));
+        const groups = await mapWithLimit(queries, 3, async (q) => {
+          let res = await searchSaavn(q, perQuery, false);
+          if (isCancelled && isCancelled()) return [];
+          if (!res.length) res = await searchYouTubeMusic(q, 3, false);
+          return res;
+        }, isCancelled);
+        if (isCancelled && isCancelled()) return [];
         const picked = [];
         // First take the #1 clean official studio match for each trending query (passing the query, not t.title!)
         for (let qIdx = 0; qIdx < groups.length; qIdx++) {
@@ -3842,7 +4051,7 @@
           if (best) picked.push(best);
         }
         // Then fill any remaining slots by interleaving clean secondary matches
-        const maxLen = Math.max(0, ...groups.map((g) => g.length));
+        const maxLen = Math.max(0, ...groups.map((g) => (g ? g.length : 0)));
         for (let i = 1; i < maxLen && picked.length < totalLimit * 2; i++) {
           for (let qIdx = 0; qIdx < groups.length; qIdx++) {
             const q = queries[qIdx];
@@ -3855,10 +4064,29 @@
         return deduplicateTracks(picked).slice(0, totalLimit);
       }
 
-      async function fetchDiverseAlbums(queries, totalLimit) {
+      async function fetchDiverseAlbums(queries, totalLimit, isCancelled = null) {
         if (!Array.isArray(queries) || !queries.length) return [];
         const perQuery = queries.length >= 10 ? 2 : 4;
-        const groups = await Promise.all(queries.map((q) => searchSaavnAlbums(q, perQuery)));
+        const groups = await mapWithLimit(queries, 3, async (q) => {
+          const saavnAlbums = await searchSaavnAlbums(q, perQuery, false);
+          if (saavnAlbums.length) return saavnAlbums;
+          if (isCancelled && isCancelled()) return [];
+          // Automatic YouTube Music album fallback if JioSaavn mirrors are unreachable / rate-limited
+          const ytSongs = await searchYouTubeMusic(`${q} song`, 3, false);
+          const lead = ytSongs[0];
+          if (!lead) return [];
+          return [{
+            id: `ytalb:${q.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+            source: "yt-album",
+            ytId: lead.id || "",
+            name: q,
+            artist: (lead.artists && lead.artists[0]) || "YouTube Music",
+            year: "",
+            language: "",
+            artwork: lead.artwork || (lead.id ? `https://i.ytimg.com/vi/${lead.id}/maxresdefault.jpg` : null)
+          }];
+        }, isCancelled);
+        if (isCancelled && isCancelled()) return [];
         const picked = [];
         for (const g of groups) {
           if (g && g[0]) picked.push(g[0]);
@@ -3875,6 +4103,7 @@
         const preset = MOOD_PRESETS[moodKey] || MOOD_PRESETS.default;
         state.activeMood = moodKey;
         const gen = ++state.homeLoadGen;
+        const isCancelled = () => gen !== state.homeLoadGen;
         setAmbientColors(preset.g1, preset.g2);
 
         $("qpTitle").textContent = moodKey === "default" ? "Quick picks" : `${moodKey} picks`;
@@ -3886,63 +4115,115 @@
         $("shelf4Title").textContent = preset.s4Title;
         $("globalAlbumsTitle").textContent = moodKey === "default" ? "Global Hit Albums" : `Global ${moodKey} Albums`;
 
+        // Reset stale arrays from previous mood before hydrating cache / skeletons so "Play all" never plays old mood
+        state.homeQuickPicks = [];
+        state.homeTrendingSongs = [];
+        state.homeTrendingAlbums = [];
+        state.homeShelf3 = [];
+        state.homeBollywoodAlbums = [];
+        state.homePunjabiIndie = [];
+        state.homeShelf4 = [];
+        state.homeGlobalAlbums = [];
+
+        const cached = readHomeCache(moodKey);
         renderSkeletons();
+        if (cached) {
+          if (cached.qp.length) { state.homeQuickPicks = cached.qp; renderQuickPicks(); }
+          if (cached.trending.length) { state.homeTrendingSongs = cached.trending; renderCarousel(trendingSongsRow, cached.trending, { showRank: true }); }
+          if (cached.ta.length) { state.homeTrendingAlbums = cached.ta; renderAlbumCarousel(trendingAlbumsRow, cached.ta); }
+          if (cached.s3.length) { state.homeShelf3 = cached.s3; renderCarousel(shelf3Row, cached.s3); }
+          if (cached.ba.length) { state.homeBollywoodAlbums = cached.ba; renderAlbumCarousel(bollywoodAlbumsRow, cached.ba); }
+          if (cached.pi.length) { state.homePunjabiIndie = cached.pi; renderCarousel(punjabiIndieRow, cached.pi); }
+          if (cached.s4.length) { state.homeShelf4 = cached.s4; renderCarousel(shelf4Row, cached.s4); }
+          if (cached.ga.length) { state.homeGlobalAlbums = cached.ga; renderAlbumCarousel(globalAlbumsRow, cached.ga); }
+        }
         renderListenAgain();
 
-        // Load each shelf progressively & independently so Home renders fast without waiting on the slowest API
-        fetchDiverseShelf(preset.qpQueries, 24, false).then((qp) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeQuickPicks = qp;
-          renderQuickPicks();
-          renderListenAgain();
-          qp.slice(0, 6).forEach((t, i) => {
-            setTimeout(() => {
-              if (gen === state.homeLoadGen) prefetchTrackAudio(t);
-            }, i * 280);
+        // Stagger shelves in 3 clean waves so above-the-fold shelves finish fast without tripping API rate limits
+        const wave1 = [
+          fetchDiverseShelf(preset.qpQueries, 24, false, isCancelled).then((qp) => {
+            if (isCancelled()) return;
+            if (qp.length || !cached?.qp?.length) {
+              state.homeQuickPicks = qp;
+              renderQuickPicks();
+              renderListenAgain();
+              writeHomeCacheShelf(moodKey, "qp", qp, false);
+            }
+            qp.slice(0, 6).forEach((t, i) => {
+              setTimeout(() => {
+                if (!isCancelled()) prefetchTrackAudio(t);
+              }, i * 280);
+            });
+          }),
+          fetchCuratedSongs(preset.trendingQueries, 20, isCancelled).then((ts) => {
+            if (isCancelled()) return;
+            if (ts.length || !cached?.trending?.length) {
+              state.homeTrendingSongs = ts;
+              renderCarousel(trendingSongsRow, ts, { showRank: true });
+              writeHomeCacheShelf(moodKey, "trending", ts, false);
+            }
+          }),
+          fetchDiverseAlbums(preset.trendingAlbumQueries, 16, isCancelled).then((ta) => {
+            if (isCancelled()) return;
+            if (ta.length || !cached?.ta?.length) {
+              state.homeTrendingAlbums = ta;
+              renderAlbumCarousel(trendingAlbumsRow, ta);
+              writeHomeCacheShelf(moodKey, "ta", ta, true);
+            }
+          })
+        ];
+
+        const startWave2 = () => {
+          if (isCancelled()) return;
+          const wave2 = [
+            fetchDiverseShelf(preset.s3Queries, 20, true, isCancelled).then((s3) => {
+              if (isCancelled()) return;
+              if (s3.length || !cached?.s3?.length) {
+                state.homeShelf3 = s3;
+                renderCarousel(shelf3Row, s3);
+                writeHomeCacheShelf(moodKey, "s3", s3, false);
+              }
+            }),
+            fetchDiverseAlbums(preset.bollywoodAlbumQueries, 16, isCancelled).then((ba) => {
+              if (isCancelled()) return;
+              if (ba.length || !cached?.ba?.length) {
+                state.homeBollywoodAlbums = ba;
+                renderAlbumCarousel(bollywoodAlbumsRow, ba);
+                writeHomeCacheShelf(moodKey, "ba", ba, true);
+              }
+            })
+          ];
+
+          Promise.allSettled(wave2).then(() => {
+            if (isCancelled()) return;
+            fetchDiverseShelf(preset.punjabiQueries, 18, true, isCancelled).then((pi) => {
+              if (isCancelled()) return;
+              if (pi.length || !cached?.pi?.length) {
+                state.homePunjabiIndie = pi;
+                renderCarousel(punjabiIndieRow, pi);
+                writeHomeCacheShelf(moodKey, "pi", pi, false);
+              }
+            });
+            fetchDiverseShelf(preset.s4Queries, 18, true, isCancelled).then((s4) => {
+              if (isCancelled()) return;
+              if (s4.length || !cached?.s4?.length) {
+                state.homeShelf4 = s4;
+                renderCarousel(shelf4Row, s4);
+                writeHomeCacheShelf(moodKey, "s4", s4, false);
+              }
+            });
+            fetchDiverseAlbums(preset.globalAlbumQueries, 14, isCancelled).then((ga) => {
+              if (isCancelled()) return;
+              if (ga.length || !cached?.ga?.length) {
+                state.homeGlobalAlbums = ga;
+                renderAlbumCarousel(globalAlbumsRow, ga);
+                writeHomeCacheShelf(moodKey, "ga", ga, true);
+              }
+            });
           });
-        });
+        };
 
-        fetchCuratedSongs(preset.trendingQueries, 20).then((ts) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeTrendingSongs = ts;
-          renderCarousel(trendingSongsRow, ts, { showRank: true });
-        });
-
-        fetchDiverseAlbums(preset.trendingAlbumQueries, 16).then((ta) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeTrendingAlbums = ta;
-          renderAlbumCarousel(trendingAlbumsRow, ta);
-        });
-
-        fetchDiverseShelf(preset.s3Queries, 20, true).then((s3) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeShelf3 = s3;
-          renderCarousel(shelf3Row, s3);
-        });
-
-        fetchDiverseAlbums(preset.bollywoodAlbumQueries, 16).then((ba) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeBollywoodAlbums = ba;
-          renderAlbumCarousel(bollywoodAlbumsRow, ba);
-        });
-
-        fetchDiverseShelf(preset.punjabiQueries, 18, true).then((pi) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homePunjabiIndie = pi;
-          renderCarousel(punjabiIndieRow, pi);
-        });
-
-        fetchDiverseShelf(preset.s4Queries, 18, true).then((s4) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeShelf4 = s4;
-          renderCarousel(shelf4Row, s4);
-        });
-
-        fetchDiverseAlbums(preset.globalAlbumQueries, 14).then((ga) => {
-          if (gen !== state.homeLoadGen) return;
-          state.homeGlobalAlbums = ga;
-          renderAlbumCarousel(globalAlbumsRow, ga);
-        });
+        Promise.allSettled(wave1).then(startWave2);
       }
 
       // ---------- UI Builders ----------
@@ -4121,11 +4402,34 @@
         return row;
       }
 
+      function renderEmptyShelfWithRetry(container, message) {
+        container.innerHTML = "";
+        const box = document.createElement("div");
+        box.className = "empty-box";
+        box.style.width = "100%";
+        box.style.gridRow = "1 / -1";
+        const txt = document.createElement("div");
+        txt.textContent = message;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "outline-pill";
+        btn.style.marginTop = "10px";
+        btn.textContent = "↻ Tap to retry";
+        btn.addEventListener("click", () => {
+          saavnMirrorDownUntil.clear();
+          remoteApiDownUntil = 0;
+          loadHomeMood(state.activeMood);
+        });
+        box.appendChild(txt);
+        box.appendChild(btn);
+        container.appendChild(box);
+      }
+
       function renderQuickPicks() {
         const prevScroll = quickPicksGrid.scrollLeft;
         quickPicksGrid.innerHTML = "";
         if (!state.homeQuickPicks.length) {
-          quickPicksGrid.innerHTML = `<div class="empty-box">Could not load Quick picks right now. Use the search bar above or check your connection.</div>`;
+          renderEmptyShelfWithRetry(quickPicksGrid, "Could not load Quick picks right now.");
           return;
         }
         state.homeQuickPicks.forEach((t) => {
@@ -4137,7 +4441,7 @@
       function renderCarousel(container, tracks, opts = {}) {
         container.innerHTML = "";
         if (!tracks.length) {
-          container.innerHTML = `<div class="empty-box">No tracks loaded for this shelf yet.</div>`;
+          renderEmptyShelfWithRetry(container, "Could not load tracks for this shelf right now.");
           return;
         }
         tracks.forEach((t, idx) => {
@@ -4193,7 +4497,7 @@
         if (!album) return;
         const myGen = ++albumModalGen;
         state.activeAlbumTracks = [];
-        setImgInto($("albumModalArt"), album.artwork, "♪");
+        setImgInto($("albumModalArt"), album.artwork, "♪", album.ytId || "");
         $("albumModalTitle").textContent = album.name;
         $("albumModalSub").textContent = `${album.artist}${album.year ? " · " + album.year : ""} · Loading songs…`;
         $("albumModalTracks").innerHTML = `<div class="empty-box">Loading album tracklist…</div>`;
@@ -4225,7 +4529,7 @@
       function renderAlbumCarousel(container, albums) {
         container.innerHTML = "";
         if (!albums.length) {
-          container.innerHTML = `<div class="empty-box">No albums loaded for this shelf yet.</div>`;
+          renderEmptyShelfWithRetry(container, "Could not load albums for this shelf right now.");
           return;
         }
         albums.forEach((alb) => {
@@ -4234,7 +4538,7 @@
 
           const art = document.createElement("div");
           art.className = "ytm-card-art";
-          setImgInto(art, alb.artwork, "♪");
+          setImgInto(art, alb.artwork, "♪", alb.ytId || "");
 
           const badge = document.createElement("div");
           badge.className = "card-album-badge";
@@ -4833,7 +5137,7 @@
         return false;
       }
 
-      async function findCleanSaavnMatch(sourceTrack) {
+      async function findCleanSaavnMatch(sourceTrack, highPriority = false) {
         const cleanTitle = stripTrackNoise(sourceTrack.title);
         const rawArtists = Array.isArray(sourceTrack.artists) ? sourceTrack.artists : [];
         const cleanArtists = rawArtists
@@ -4843,7 +5147,7 @@
         const q = `${cleanTitle} ${primaryArtist}`.trim();
         if (!q || !cleanTitle) return [];
 
-        const candidates = await searchSaavn(q, 10);
+        const candidates = await searchSaavn(q, 10, highPriority);
 
         const wantTokens = tokenizeStrict(cleanTitle);
         const wantBase = wantTokens.join(" ");
@@ -4921,7 +5225,7 @@
 
         let matches = scorePool(candidates);
         if (!matches.length && primaryArtist && cleanTitle) {
-          const titleOnlyCandidates = await searchSaavn(cleanTitle, 10);
+          const titleOnlyCandidates = await searchSaavn(cleanTitle, 10, highPriority);
           matches = scorePool(titleOnlyCandidates);
         }
         return matches;
@@ -4935,7 +5239,7 @@
         if (sourceTrack.source === "spotify") {
           const artist = (sourceTrack.artists && sourceTrack.artists[0] && sourceTrack.artists[0] !== "Spotify") ? sourceTrack.artists[0] : "";
           const q = `${cleanTitle} ${artist}`.trim();
-          const ytMatches = await searchYouTubeMusic(q, 8);
+          const ytMatches = await searchYouTubeMusic(q, 8, true);
           if (ytMatches.length) {
             hideToast();
             playFromList(ytMatches[0], ytMatches);
@@ -4943,7 +5247,7 @@
           }
         }
 
-        const matches = await findCleanSaavnMatch(sourceTrack);
+        const matches = await findCleanSaavnMatch(sourceTrack, true);
         if (matches.length) {
           hideToast();
           playFromList(matches[0], matches);
@@ -5335,7 +5639,7 @@
             }
 
             // 3. Strictly verified JioSaavn 320k match (primary fast path on iPhone/Web; backup on Android if a YT video is restricted)
-            const cleanSaavn = await findCleanSaavnMatch(track);
+            const cleanSaavn = await findCleanSaavnMatch(track, true);
             if (token !== state.playToken) return;
             if (cleanSaavn.length) {
               const saavnUrl = cleanSaavn[0].streamUrl;
@@ -5798,13 +6102,13 @@
 
         const pending = [];
         if (f === "all" || f === "ytmusic") {
-          pending.push(searchYouTubeMusic(q, 12).then((res) => {
+          pending.push(searchYouTubeMusic(q, 12, true).then((res) => {
             ytBucket = res;
             rebuildAndRender(state.preferredSource === "ytmusic");
           }));
         }
         if (f === "all" || f === "saavn") {
-          pending.push(searchSaavn(q, 12).then((res) => {
+          pending.push(searchSaavn(q, 12, true).then((res) => {
             saavnBucket = res;
             rebuildAndRender(state.preferredSource === "saavn");
           }));
@@ -6028,8 +6332,8 @@
 
         const runId = ++state.suggestRunId;
         const [ytRes, saavnRes] = await Promise.all([
-          searchYouTubeMusic(q, 5),
-          searchSaavn(q, 5)
+          searchYouTubeMusic(q, 5, true),
+          searchSaavn(q, 5, true)
         ]);
         if (runId !== state.suggestRunId || document.activeElement !== searchInput) return;
         const rawCombined = state.preferredSource === "ytmusic"
@@ -6803,6 +7107,7 @@
         ytStreamCache.clear();
         prefetchedYtIds.clear();
         albumTracksCache.clear();
+        try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
         clearStandbyDeck();
         state.queue.forEach((t) => { if (t) delete t.resolvedDirectUrl; });
         persistUserSettings();
@@ -7068,8 +7373,9 @@
             fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
           }
           if (Array.isArray(cfg.saavnMirrors) && cfg.saavnMirrors.length) {
-            DEFAULT_SAAVN_MIRRORS = cfg.saavnMirrors.map((u) => String(u).replace(/\/$/, ""));
-            if (!savedSettings.saavnUrl) state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];
+            const incoming = cfg.saavnMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
+            DEFAULT_SAAVN_MIRRORS = [...new Set([...incoming, ...DEFAULT_SAAVN_MIRRORS])];
+            if (!savedSettings.saavnUrl && DEFAULT_SAAVN_MIRRORS.length) state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];
           }
           if (Array.isArray(cfg.pipedMirrors) && cfg.pipedMirrors.length) {
             const incoming = cfg.pipedMirrors.map((u) => String(u).replace(/\/$/, ""));
