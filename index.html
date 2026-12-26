@@ -1782,6 +1782,12 @@
       line-height: 1.55;
     }
 
+    .quick-picks-grid.is-empty,
+    .card-carousel.is-empty {
+      display: block !important;
+      overflow-x: visible;
+    }
+
     /* Responsive Breakpoints (Tablet & Phone) */
     @media (max-width: 960px) {
       .topbar {
@@ -2391,6 +2397,16 @@
         </div>
         <div class="set-row">
           <div class="set-row-info">
+            <div class="set-row-label">Auto-resume on open</div>
+            <div class="set-row-sub">Continue playing from where you left off after reopening</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoResumeToggle" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div class="set-row">
+          <div class="set-row-info">
             <div class="set-row-label">Sleep timer</div>
             <div class="set-row-sub" id="sleepTimerStatus">Off</div>
           </div>
@@ -2493,6 +2509,8 @@
       const STORAGE_SETTINGS = "music_x_ytm_settings_v1";
       const STORAGE_SEARCH_HIST = "music_x_ytm_search_hist_v1";
       const STORAGE_HOME_CACHE = "music_x_ytm_home_cache_v1";
+      const STORAGE_CONFIG_CACHE = "music_x_ytm_config_cache_v1";
+      const STORAGE_RESUME = "music_x_ytm_resume_v1";
 
       let DEFAULT_SAAVN_MIRRORS = [
         "https://saavn.sumit.co",
@@ -2818,6 +2836,7 @@
         repeat: false,
         lyrics: [],
         plainLyrics: null,
+        lyricsLoading: false,
         activeLyricIdx: -1,
         playToken: 0,
         searchRunId: 0,
@@ -2832,6 +2851,7 @@
         youtubeAudioOnly: savedSettings.youtubeAudioOnly !== false,
         smoothTransitions: savedSettings.smoothTransitions !== false,
         autoPlaySearch: savedSettings.autoPlaySearch !== false,
+        autoResumeOnOpen: savedSettings.autoResumeOnOpen !== false,
         pauseHistory: Boolean(savedSettings.pauseHistory),
         nextShuffleIndex: -1,
         navDirection: "jump",
@@ -2997,11 +3017,11 @@
         }
       }
 
+      const _htmlDecoder = document.createElement("textarea");
       function decodeHtml(str) {
         if (!str) return "";
-        const txt = document.createElement("textarea");
-        txt.innerHTML = str;
-        return txt.value;
+        _htmlDecoder.innerHTML = str;
+        return _htmlDecoder.value;
       }
 
       function fmtTime(sec) {
@@ -3214,6 +3234,7 @@
             ? Math.min(timeoutMs, 3500)
             : timeoutMs;
           let emptyFallback = null;
+          let validEmptyCount = 0;
           for (const base of mirrors) {
             try {
               const json = await fetchJson(`${base}${path}`, {}, effTimeout);
@@ -3228,6 +3249,11 @@
                   return json;
                 }
                 if (!emptyFallback) emptyFallback = json;
+                // If 2 healthy mirrors both return a well-formed empty list, the item genuinely isn't on JioSaavn — stop immediately!
+                const looksWellFormed = Boolean(json.data && (Array.isArray(json.data.results) || Array.isArray(json.data.songs)));
+                if (looksWellFormed && ++validEmptyCount >= 2) {
+                  break;
+                }
                 continue;
               }
               lastGoodSaavnMirror = base;
@@ -3592,11 +3618,12 @@
         }
         if (track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
 
+        if (prefetchedYtIds.size > 120) prefetchedYtIds.clear();
+        if (prefetchedYtIds.has(track.id)) return;
+        prefetchedYtIds.add(track.id);
+
         // Inside Android APK: pre-warm the EXACT YouTube video ID via on-device NewPipeExtractor (zero wrong-song risk!)
         if (window.MusicXAndroid && CUSTOM_AUDIO_API) {
-          if (prefetchedYtIds.size > 120) prefetchedYtIds.clear();
-          if (prefetchedYtIds.has(track.id)) return;
-          prefetchedYtIds.add(track.id);
           const localUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=opus`;
           fetch(localUrl, { method: "HEAD", mode: "cors" })
             .then((r) => {
@@ -3621,8 +3648,9 @@
           }
           return resolveYouTubeDirectAudio(track.id).then((url) => {
             if (url) track.resolvedDirectUrl = url;
+            else prefetchedYtIds.delete(track.id);
           });
-        }).catch(() => {});
+        }).catch(() => { prefetchedYtIds.delete(track.id); });
       }
 
       function clearStandbyDeck() {
@@ -3896,6 +3924,7 @@
       // ---------- Home Page Dynamic Loader (YouTube Music Shelves) ----------
 
       function renderSkeletons() {
+        quickPicksGrid.classList.remove("is-empty");
         quickPicksGrid.innerHTML = "";
         for (let i = 0; i < 16; i++) {
           const d = document.createElement("div");
@@ -3905,6 +3934,7 @@
         }
         [trendingSongsRow, trendingAlbumsRow, shelf3Row, bollywoodAlbumsRow, punjabiIndieRow, shelf4Row, globalAlbumsRow].forEach((el) => {
           if (!el) return;
+          el.classList.remove("is-empty");
           el.innerHTML = "";
           for (let i = 0; i < 7; i++) {
             const c = document.createElement("div");
@@ -4359,7 +4389,7 @@
         setImgInto(thumb, track.artwork, "♪", track.source === "ytmusic" ? track.id : "");
         const overlay = document.createElement("div");
         overlay.className = "thumb-overlay";
-        overlay.textContent = active ? "❚❚" : "▶";
+        overlay.textContent = (active && lastPlayBtnState === "playing") ? "❚❚" : "▶";
         thumb.appendChild(overlay);
 
         const meta = document.createElement("div");
@@ -4403,11 +4433,11 @@
       }
 
       function renderEmptyShelfWithRetry(container, message) {
+        container.classList.add("is-empty");
         container.innerHTML = "";
         const box = document.createElement("div");
         box.className = "empty-box";
         box.style.width = "100%";
-        box.style.gridRow = "1 / -1";
         const txt = document.createElement("div");
         txt.textContent = message;
         const btn = document.createElement("button");
@@ -4432,6 +4462,7 @@
           renderEmptyShelfWithRetry(quickPicksGrid, "Could not load Quick picks right now.");
           return;
         }
+        quickPicksGrid.classList.remove("is-empty");
         state.homeQuickPicks.forEach((t) => {
           quickPicksGrid.appendChild(buildTrackRow(t, state.homeQuickPicks));
         });
@@ -4444,6 +4475,7 @@
           renderEmptyShelfWithRetry(container, "Could not load tracks for this shelf right now.");
           return;
         }
+        container.classList.remove("is-empty");
         tracks.forEach((t, idx) => {
           const card = document.createElement("div");
           card.className = "ytm-card";
@@ -4532,6 +4564,7 @@
           renderEmptyShelfWithRetry(container, "Could not load albums for this shelf right now.");
           return;
         }
+        container.classList.remove("is-empty");
         albums.forEach((alb) => {
           const card = document.createElement("div");
           card.className = "ytm-card";
@@ -4846,9 +4879,181 @@
         deckFadeTimers.set(targetDeck, timerId);
       }
 
-      // Guarantee instant fade & gesture cleanup if screen locks mid-transition
+      // Resume-where-you-left-off persistence (survives closing / clearing Music X from background)
+      let pendingResumeSec = 0;
+      let pendingResumeTrackKey = "";
+      let pendingResumeAutoPlay = false;
+      let lastResumeSaveTs = 0;
+
+      function getEffectiveCurrentTime() {
+        const t = currentTrack();
+        if (!t || t.isLive) return 0;
+        const hasLiveAudio = state.playbackMode === "audio" && Boolean(audio.src && audio.src !== SILENT_WAV);
+        if (
+          pendingResumeSec > 0 &&
+          trackKey(t) === pendingResumeTrackKey &&
+          (!hasLiveAudio || isLoadingTrack)
+        ) {
+          return pendingResumeSec;
+        }
+        if (hasLiveAudio) return Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+        if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+          try { return Number(ytPlayer.getCurrentTime()) || 0; } catch { return 0; }
+        }
+        return 0;
+      }
+
+      function getEffectiveDuration() {
+        const t = currentTrack();
+        if (!t || t.isLive) return 0;
+        if (state.playbackMode === "audio" && audio.src && audio.src !== SILENT_WAV && Number.isFinite(audio.duration) && audio.duration > 0) {
+          return audio.duration;
+        }
+        if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getDuration === "function") {
+          try {
+            const d = Number(ytPlayer.getDuration()) || 0;
+            if (d > 0) return d;
+          } catch {}
+        }
+        return Number(t.duration) || 0;
+      }
+
+      function isPlaybackCurrentlyActive() {
+        if (state.playbackMode === "audio") {
+          return Boolean(audio.src && audio.src !== SILENT_WAV && !audio.paused && !audio.ended);
+        }
+        if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getPlayerState === "function" && window.YT) {
+          try { return ytPlayer.getPlayerState() === window.YT.PlayerState.PLAYING; } catch { return false; }
+        }
+        return false;
+      }
+
+      function saveResumeState(force = false, overrideSec = null, overridePlaying = null) {
+        const now = Date.now();
+        if (!force && now - lastResumeSaveTs < 2500) return;
+        const t = currentTrack();
+        if (!t || state.currentIndex < 0 || !state.queue.length) return;
+        lastResumeSaveTs = now;
+
+        // Keep up to 50 tracks centered around currentIndex so localStorage stays fast & compact
+        const maxSave = 50;
+        const half = Math.floor(maxSave / 2);
+        let startIdx = Math.max(0, state.currentIndex - half);
+        let endIdx = Math.min(state.queue.length, startIdx + maxSave);
+        startIdx = Math.max(0, endIdx - maxSave);
+
+        const slice = [];
+        let mappedIndex = -1;
+        for (let i = startIdx; i < endIdx; i++) {
+          const clean = sanitizeTrackForStorage(state.queue[i]);
+          if (!clean) continue;
+          if (i === state.currentIndex) mappedIndex = slice.length;
+          slice.push(clean);
+        }
+        if (mappedIndex < 0 || !slice.length) return;
+
+        const dur = getEffectiveDuration();
+        let cur = overrideSec !== null ? Number(overrideSec) : getEffectiveCurrentTime();
+        if (!Number.isFinite(cur) || cur < 0 || t.isLive) cur = 0;
+        if (dur > 5 && cur >= dur - 2) cur = 0;
+        cur = Math.round(cur * 2) / 2;
+
+        const wasPlaying = overridePlaying !== null
+          ? Boolean(overridePlaying)
+          : (isPlaybackCurrentlyActive() || (isLoadingTrack && lastPlayBtnState !== "paused"));
+
+        saveJson(STORAGE_RESUME, {
+          queue: slice,
+          currentIndex: mappedIndex,
+          currentTime: cur,
+          duration: dur > 0 ? Math.round(dur) : 0,
+          shuffle: Boolean(state.shuffle),
+          repeat: Boolean(state.repeat),
+          wasPlaying,
+          savedAt: now
+        });
+      }
+
+      function restorePlaybackState() {
+        const saved = loadJson(STORAGE_RESUME, null);
+        if (!saved || !Array.isArray(saved.queue) || !saved.queue.length) return null;
+        const rawIdx = Number(saved.currentIndex);
+        if (!Number.isInteger(rawIdx) || rawIdx < 0 || rawIdx >= saved.queue.length) return null;
+
+        const restoredQueue = [];
+        let restoredIdx = -1;
+        for (let i = 0; i < saved.queue.length; i++) {
+          const clean = sanitizeTrackForStorage(saved.queue[i]);
+          if (!clean) continue;
+          if (i === rawIdx) restoredIdx = restoredQueue.length;
+          restoredQueue.push(clean);
+        }
+        if (restoredIdx < 0 || !restoredQueue.length) return null;
+
+        state.queue = restoredQueue;
+        state.currentIndex = restoredIdx;
+        state.shuffle = Boolean(saved.shuffle);
+        state.repeat = Boolean(saved.repeat);
+        $("shuffleBtn").classList.toggle("toggle-active", state.shuffle);
+        npShuffleBtn.classList.toggle("toggle-active", state.shuffle);
+        $("repeatBtn").classList.toggle("toggle-active", state.repeat);
+        npRepeatBtn.classList.toggle("toggle-active", state.repeat);
+
+        const track = currentTrack();
+        const dur = Number(saved.duration) || Number(track.duration) || 0;
+        if (dur > 0 && !track.duration) track.duration = dur;
+        let sec = (!track.isLive && Number.isFinite(Number(saved.currentTime))) ? Math.max(0, Number(saved.currentTime)) : 0;
+        if (dur > 5 && sec >= dur - 2) sec = 0;
+
+        pendingResumeSec = sec;
+        pendingResumeTrackKey = trackKey(track);
+        pendingResumeAutoPlay = Boolean(state.autoResumeOnOpen && saved.wasPlaying && track.source !== "spotify");
+
+        state.lyrics = [];
+        state.plainLyrics = null;
+        state.lyricsLoading = !track.isLive && !track.isPlaylist;
+        state.activeLyricIdx = -1;
+        state.relatedTracks = [];
+
+        renderPlayerUI();
+        updateNowPlayingTheme(track);
+        updateProgressUI(sec, dur);
+        setPlayIcon(false);
+        updateMediaSession(track);
+        loadLyricsAndRelated(track, state.playToken);
+        return { track, sec, wasPlaying: Boolean(saved.wasPlaying) };
+      }
+
+      function applyInitialSeek(deck, targetSec, token) {
+        if (!deck || !Number.isFinite(targetSec) || targetSec <= 0.5) return;
+        const doSeek = () => {
+          if (token !== state.playToken || deck !== audio) return;
+          try {
+            const dur = Number.isFinite(deck.duration) && deck.duration > 0 ? deck.duration : 0;
+            const clamped = dur > 2 ? Math.min(targetSec, dur - 1.5) : targetSec;
+            if (clamped > 0.5 && Math.abs((deck.currentTime || 0) - clamped) > 1.2) {
+              deck.currentTime = clamped;
+              updateProgressUI(clamped, dur || (currentTrack()?.duration || 0));
+            }
+          } catch {}
+        };
+        if (deck.readyState >= 1) {
+          doSeek();
+        } else {
+          const onReady = () => {
+            deck.removeEventListener("loadedmetadata", onReady);
+            deck.removeEventListener("canplay", onReady);
+            doSeek();
+          };
+          deck.addEventListener("loadedmetadata", onReady, { once: true });
+          deck.addEventListener("canplay", onReady, { once: true });
+        }
+      }
+
+      // Guarantee instant fade, resume-position save & gesture cleanup if screen locks or app goes to background
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) return;
+        saveResumeState(true);
         cancelDeckFade(audio);
         if (!IS_IOS_SAFARI) {
           try { audio.volume = getTargetVolume(); } catch {}
@@ -4867,6 +5072,8 @@
         }
         if (isSeeking) isSeeking = false;
       });
+      window.addEventListener("pagehide", () => saveResumeState(true));
+      window.addEventListener("beforeunload", () => saveResumeState(true));
 
       // Dynamic Spotify-like background palette per track
       const NP_PALETTES = [
@@ -4961,15 +5168,16 @@
         });
       }
 
-      async function mountYouTubeEmbed(track, token = state.playToken) {
+      async function mountYouTubeEmbed(track, token = state.playToken, startSec = 0) {
         if (token !== state.playToken) return;
+        const startAt = (Number.isFinite(startSec) && startSec > 0.5 && !track.isPlaylist) ? Math.floor(startSec) : 0;
         stopAllPlayback(true);
         isLoadingTrack = false;
         ytSessionToken = token;
         state.playbackMode = "yt-embed";
         npOutputText.textContent = "YouTube Player";
         setBufferingUI();
-        updateProgressUI(0, track.duration || 0);
+        updateProgressUI(startAt, track.duration || 0);
         openDrawer(true);
         stageArtBox.style.display = "none";
         stageEmbedBox.className = "stage-embed-box show yt-ratio";
@@ -5002,7 +5210,7 @@
         if (ytPlayer && typeof ytPlayer.loadVideoById === "function" && !track.isPlaylist && $("ytEmbedTarget")) {
           try {
             if (typeof ytPlayer.setVolume === "function") ytPlayer.setVolume(Math.round(getTargetVolume() * 100));
-            ytPlayer.loadVideoById({ videoId: track.id, startSeconds: 0 });
+            ytPlayer.loadVideoById({ videoId: track.id, startSeconds: startAt });
           } catch {}
         } else {
           if (ytPlayer && typeof ytPlayer.destroy === "function") {
@@ -5011,6 +5219,7 @@
           }
           stageEmbedBox.innerHTML = `<div id="ytEmbedTarget" style="width:100%;height:100%;"></div>`;
           const playerVars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 };
+          if (startAt > 0) playerVars.start = startAt;
           if (track.isPlaylist) {
             playerVars.listType = "playlist";
             playerVars.list = track.id;
@@ -5068,6 +5277,7 @@
           const cur = ytPlayer.getCurrentTime() || 0;
           const dur = ytPlayer.getDuration() || (active && active.duration) || 0;
           if (dur > 0) updateProgressUI(cur, dur);
+          saveResumeState(false);
         }, 400);
       }
 
@@ -5319,6 +5529,9 @@
           mobilePlayBtn.textContent = sym;
           npPlayBtn.textContent = sym;
           npPlayBtn.classList.remove("loading");
+          document.querySelectorAll(".qp-row.active .thumb-overlay").forEach((ov) => {
+            ov.textContent = playing ? "❚❚" : "▶";
+          });
         }
         if (!window.MusicXAndroid && "mediaSession" in navigator) {
           try { navigator.mediaSession.playbackState = playing ? "playing" : "paused"; } catch {}
@@ -5378,18 +5591,23 @@
           const on = Boolean(activeKey && row.dataset.trackKey === activeKey);
           row.classList.toggle("active", on);
           const ov = row.querySelector(".thumb-overlay");
-          if (ov) ov.textContent = on ? "❚❚" : "▶";
+          if (ov) ov.textContent = (on && lastPlayBtnState === "playing") ? "❚❚" : "▶";
         });
       }
 
-      async function tryDirectAudioUrl(url, track, token, timeoutMs = 8500) {
+      let lastDirectPlayAutoplayBlocked = false;
+
+      async function tryDirectAudioUrl(url, track, token, timeoutMs = 8500, startSec = 0) {
         if (!url || token !== state.playToken) return false;
+        lastDirectPlayAutoplayBlocked = false;
         isAttemptingDirectAudio = true;
         let timer = null;
         const k = trackKey(track);
+        const resumeAt = (Number.isFinite(startSec) && startSec > 0.5 && !(track && track.isLive)) ? startSec : 0;
 
         // FAST PATH: If standbyAudio already pre-buffered (or is mid-preload for) this exact track, swap decks & crossfade instantaneously!
         if (
+          resumeAt === 0 &&
           state.smoothTransitions &&
           standbyTrackKey === k &&
           standbyUrl === url &&
@@ -5449,7 +5667,11 @@
           cancelDeckFade(audio);
           audio.muted = false;
           audio.src = url;
-          try { audio.currentTime = 0; } catch {}
+          if (resumeAt > 0) {
+            applyInitialSeek(audio, resumeAt, token);
+          } else {
+            try { audio.currentTime = 0; } catch {}
+          }
           if (!IS_IOS_SAFARI) {
             audio.volume = canAnimateVolume() ? Math.min(0.04, getTargetVolume()) : getTargetVolume();
           }
@@ -5463,6 +5685,10 @@
             try { audio.pause(); } catch {}
             return false;
           }
+          // Re-verify initial seek after play() resolves (iOS Safari / Android WebView can ignore pre-play seeks)
+          if (resumeAt > 0) {
+            applyInitialSeek(audio, resumeAt, token);
+          }
           // Destroy any hidden YouTube iframe so iOS Safari has only ONE active audio session
           if (ytPlayer) clearStageEmbed(true);
           isLoadingTrack = false;
@@ -5470,7 +5696,10 @@
           audioGestureUnlocked = true;
           setPlayIcon(true);
           return true;
-        } catch {
+        } catch (err) {
+          if (err && err.name === "NotAllowedError") {
+            lastDirectPlayAutoplayBlocked = true;
+          }
           if (token === state.playToken) {
             try {
               audio.pause();
@@ -5485,13 +5714,29 @@
         }
       }
 
-      async function playAtIndex(idx, direction = "jump") {
+      async function playAtIndex(idx, direction = "jump", startSec = 0, silentAutoplay = false) {
         if (idx < 0 || idx >= state.queue.length) return;
         state.currentIndex = idx;
         state.navDirection = direction;
         const track = state.queue[idx];
         const token = ++state.playToken;
         if (state.nextShuffleIndex === idx) state.nextShuffleIndex = -1;
+        const resumeSec = (Number.isFinite(startSec) && startSec > 0.5 && !track.isLive) ? startSec : 0;
+        pendingResumeSec = 0;
+        pendingResumeTrackKey = "";
+        pendingResumeAutoPlay = false;
+
+        const handleAutoplayBlocked = () => {
+          if (!silentAutoplay || !lastDirectPlayAutoplayBlocked || token !== state.playToken) return false;
+          isLoadingTrack = false;
+          clearBufferingDelay();
+          pendingResumeSec = resumeSec;
+          pendingResumeTrackKey = trackKey(track);
+          updateProgressUI(resumeSec, track.duration || 0);
+          setPlayIcon(false);
+          saveResumeState(true, resumeSec, false);
+          return true;
+        };
 
         if (queuePrefetchTimer) { clearTimeout(queuePrefetchTimer); queuePrefetchTimer = null; }
         if (uiDeferTimer) { clearTimeout(uiDeferTimer); uiDeferTimer = null; }
@@ -5537,10 +5782,12 @@
 
         state.lyrics = [];
         state.plainLyrics = null;
+        state.lyricsLoading = !track.isLive && !track.isPlaylist;
         state.activeLyricIdx = -1;
         state.relatedTracks = [];
         npLiveLyric.textContent = "";
-        updateProgressUI(0, track.duration || 0);
+        updateProgressUI(resumeSec, track.duration || 0);
+        saveResumeState(true, resumeSec, true);
 
         // Lightweight instant UI update (<2ms — zero heavy DOM rebuilds before audio starts!)
         const animClass = direction === "next" ? "slide-next" : (direction === "prev" ? "slide-prev" : "switching");
@@ -5597,7 +5844,8 @@
             // 1. If track already has a resolved/prefetched direct audio URL, try it instantaneously
             if (track.resolvedDirectUrl) {
               const cachedUrl = track.resolvedDirectUrl;
-              const ok = await tryDirectAudioUrl(cachedUrl, track, token, isNativeAndroid ? 11000 : 8500);
+              const ok = await tryDirectAudioUrl(cachedUrl, track, token, isNativeAndroid ? 11000 : 8500, resumeSec);
+              if (handleAutoplayBlocked()) return;
               if (token !== state.playToken) return;
               if (ok) {
                 npOutputText.textContent = track.resolvedFromSaavn
@@ -5618,7 +5866,8 @@
               const directAudio = await resolveYouTubeDirectAudio(track.id);
               if (token !== state.playToken) return;
               if (directAudio && !failedUrls.has(directAudio)) {
-                const ok = await tryDirectAudioUrl(directAudio, track, token, 11000);
+                const ok = await tryDirectAudioUrl(directAudio, track, token, 11000, resumeSec);
+                if (handleAutoplayBlocked()) return;
                 if (token !== state.playToken) return;
                 if (ok) {
                   track.resolvedDirectUrl = directAudio;
@@ -5644,7 +5893,13 @@
             if (cleanSaavn.length) {
               const saavnUrl = cleanSaavn[0].streamUrl;
               if (saavnUrl && !failedUrls.has(saavnUrl)) {
-                const ok = await tryDirectAudioUrl(saavnUrl, track, token);
+                const ok = await tryDirectAudioUrl(saavnUrl, track, token, 8500, resumeSec);
+                if (handleAutoplayBlocked()) {
+                  track.resolvedDirectUrl = saavnUrl;
+                  track.resolvedFromSaavn = true;
+                  track.downloadUrl = cleanSaavn[0].downloadUrl || saavnUrl;
+                  return;
+                }
                 if (token !== state.playToken) return;
                 if (ok) {
                   track.resolvedDirectUrl = saavnUrl;
@@ -5665,7 +5920,8 @@
               const directAudio = await resolveYouTubeDirectAudio(track.id);
               if (token !== state.playToken) return;
               if (directAudio && !failedUrls.has(directAudio)) {
-                const ok = await tryDirectAudioUrl(directAudio, track, token);
+                const ok = await tryDirectAudioUrl(directAudio, track, token, 8500, resumeSec);
+                if (handleAutoplayBlocked()) return;
                 if (token !== state.playToken) return;
                 if (ok) {
                   track.resolvedDirectUrl = directAudio;
@@ -5687,15 +5943,47 @@
 
           // 4. Final fallback: persistent reused YouTube player
           npOutputText.textContent = "YouTube Player";
-          await mountYouTubeEmbed(track, token);
+          if (silentAutoplay) { isLoadingTrack = false; pendingResumeSec = resumeSec; pendingResumeTrackKey = trackKey(track); setPlayIcon(false); return; }
+          await mountYouTubeEmbed(track, token, resumeSec);
           loadLyricsAndRelated(track, token);
           prefetchQueueAhead(idx);
           return;
         }
 
         state.playbackMode = "audio";
-        const ok = await tryDirectAudioUrl(track.streamUrl, track, token);
+        let ok = await tryDirectAudioUrl(track.streamUrl, track, token, 8500, resumeSec);
+        if (handleAutoplayBlocked()) return;
         if (token !== state.playToken) return;
+
+        // Self-heal saved/cached JioSaavn tracks if a CDN link rotated or quality changed
+        if (!ok && track.source === "saavn" && !track.isLive) {
+          const fresh = await findCleanSaavnMatch(track, true);
+          if (token !== state.playToken) return;
+          if (fresh.length && fresh[0].streamUrl && fresh[0].streamUrl !== track.streamUrl) {
+            ok = await tryDirectAudioUrl(fresh[0].streamUrl, track, token, 8500, resumeSec);
+            if (handleAutoplayBlocked()) return;
+            if (token !== state.playToken) return;
+            if (ok) {
+              track.streamUrl = fresh[0].streamUrl;
+              track.downloadUrl = fresh[0].downloadUrl || fresh[0].streamUrl;
+            }
+          }
+          if (!ok) {
+            const artist = (track.artists && track.artists[0]) || "";
+            const ytFallback = await searchYouTubeMusic(`${stripTrackNoise(track.title)} ${artist}`.trim(), 3, true);
+            if (token !== state.playToken) return;
+            if (ytFallback.length) {
+              const ytAudio = await resolveYouTubeDirectAudio(ytFallback[0].id);
+              if (token !== state.playToken) return;
+              if (ytAudio) {
+                ok = await tryDirectAudioUrl(ytAudio, track, token, 8500, resumeSec);
+                if (handleAutoplayBlocked()) return;
+                if (token !== state.playToken) return;
+              }
+            }
+          }
+        }
+
         if (ok) {
           npOutputText.textContent = track.isLive ? "Live Radio" : `${state.streamQuality.replace("kbps", "k")} Direct Audio`;
         } else {
@@ -5711,20 +5999,20 @@
 
       async function loadLyricsAndRelated(track, token) {
         if (!track.isLive && !track.isPlaylist) {
-          fetchLyrics(track).then((res) => {
-            if (token !== state.playToken) return;
-            state.lyrics = res.synced;
-            state.plainLyrics = res.plain;
-            state.activeLyricIdx = -1;
-            if (state.drawerTab === "lyrics") renderDrawerBody();
-            const curSec = state.playbackMode === "audio"
-              ? (audio.currentTime || 0)
-              : ((state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function") ? (ytPlayer.getCurrentTime() || 0) : 0);
-            const durSec = state.playbackMode === "audio"
-              ? (Number.isFinite(audio.duration) ? audio.duration : (track.duration || 0))
-              : (track.duration || 0);
-            if (state.lyrics.length) updateProgressUI(curSec, durSec);
-          });
+          state.lyricsLoading = true;
+          fetchLyrics(track)
+            .catch(() => ({ synced: [], plain: null }))
+            .then((res) => {
+              if (token !== state.playToken) return;
+              state.lyricsLoading = false;
+              state.lyrics = (res && res.synced) || [];
+              state.plainLyrics = (res && res.plain) || null;
+              state.activeLyricIdx = -1;
+              if (state.drawerTab === "lyrics") renderDrawerBody();
+              const curSec = getEffectiveCurrentTime();
+              const durSec = getEffectiveDuration() || (track.duration || 0);
+              if (state.lyrics.length) updateProgressUI(curSec, durSec);
+            });
 
           const seedArtist = (track.artists && track.artists[0]) || track.title;
           fetchShelfTracks(seedArtist, 10).then((rel) => {
@@ -5749,6 +6037,7 @@
             artwork: track.artwork ? [{ src: track.artwork }] : []
           });
           navigator.mediaSession.setActionHandler("play", () => {
+            if (isLoadingTrack) return;
             if (state.playbackMode === "audio") {
               cancelDeckFade(audio);
               audio.muted = false;
@@ -5757,6 +6046,14 @@
             }
           });
           navigator.mediaSession.setActionHandler("pause", () => {
+            if (isLoadingTrack) {
+              state.playToken++;
+              isLoadingTrack = false;
+              clearBufferingDelay();
+              stopAllPlayback(true);
+              setPlayIcon(false);
+              return;
+            }
             if (state.playbackMode === "audio") {
               cancelDeckFade(audio);
               audio.pause();
@@ -5790,6 +6087,7 @@
           playAtIndex(state.currentIndex + 1, "next");
         } else {
           setPlayIcon(false);
+          saveResumeState(true, 0, false);
         }
       }
 
@@ -5799,33 +6097,58 @@
         const cur = currentTrack();
         const skipRestart = forcePrev === true;
         if ((!skipRestart || state.currentIndex <= 0) && !(cur && cur.isLive)) {
+          if (state.playbackMode === "audio" && (!audio.src || audio.src === SILENT_WAV) && pendingResumeSec > 3) {
+            pendingResumeSec = 0;
+            updateProgressUI(0, cur?.duration || 0);
+            saveResumeState(true, 0, false);
+            return;
+          }
           if (state.playbackMode === "audio" && audio.currentTime > 3) {
             audio.currentTime = 0;
             const dur = Number.isFinite(audio.duration) ? audio.duration : (cur?.duration || 0);
             updateProgressUI(0, dur);
+            saveResumeState(true, 0);
             return;
           }
           if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.getCurrentTime === "function" && ytPlayer.getCurrentTime() > 3) {
             ytPlayer.seekTo(0, true);
             const dur = (typeof ytPlayer.getDuration === "function" && ytPlayer.getDuration()) || (cur?.duration || 0);
             updateProgressUI(0, dur);
+            saveResumeState(true, 0);
             return;
           }
         }
         if (state.currentIndex > 0) playAtIndex(state.currentIndex - 1, "prev");
       }
 
+      function syncLikeButtonsForKey(key, liked) {
+        document.querySelectorAll(".qp-row[data-track-key]").forEach((row) => {
+          if (row.dataset.trackKey !== key) return;
+          const btn = row.querySelector(".row-like");
+          if (btn) {
+            btn.classList.toggle("liked", liked);
+            btn.textContent = liked ? "♥" : "♡";
+            btn.title = liked ? "Remove from Liked" : "Like";
+          }
+        });
+      }
+
       function toggleLike(track) {
         if (!track) return;
         const k = trackKey(track);
         const exists = state.likes.some((x) => trackKey(x) === k);
+        const nowLiked = !exists;
         state.likes = exists
           ? state.likes.filter((x) => trackKey(x) !== k)
           : [sanitizeTrackForStorage(track), ...state.likes];
         saveJson(STORAGE_LIKES, state.likes);
         renderPlayerUI();
         renderSidebarPlaylists();
-        refreshVisibleLists();
+        syncLikeButtonsForKey(k, nowLiked);
+        if (state.view === "library") renderLibrary();
+        else if (state.view === "explore" && state.searchResults[0] && trackKey(state.searchResults[0]) === k) {
+          renderSearchView();
+        }
       }
 
       function refreshVisibleLists() {
@@ -5916,7 +6239,7 @@
           drawerBody.appendChild(div);
           return;
         }
-        drawerBody.innerHTML = `<div class="empty-box">${currentTrack() ? "No lyrics found on LRCLIB for this song." : "Play a track to see synced lyrics."}</div>`;
+        drawerBody.innerHTML = `<div class="empty-box">${!currentTrack() ? "Play a track to see synced lyrics." : (state.lyricsLoading ? "Loading lyrics…" : "No lyrics found on LRCLIB for this song.")}</div>`;
       }
 
       function updateProgressUI(cur, dur) {
@@ -5972,10 +6295,21 @@
 
       function seekTo(sec) {
         if (!Number.isFinite(sec)) return;
+        const cur = currentTrack();
+        if (!cur || cur.isLive) return;
         if (state.playbackMode === "audio") {
-          if (currentTrack() && !currentTrack().isLive) audio.currentTime = sec;
+          if (!audio.src || audio.src === SILENT_WAV) {
+            pendingResumeSec = Math.max(0, sec);
+            pendingResumeTrackKey = trackKey(cur);
+            updateProgressUI(pendingResumeSec, getEffectiveDuration() || Number(seekBar.max) || 0);
+            saveResumeState(true, pendingResumeSec, false);
+            return;
+          }
+          audio.currentTime = sec;
+          saveResumeState(true, sec);
         } else if (state.playbackMode === "yt-embed" && ytPlayer && typeof ytPlayer.seekTo === "function") {
           ytPlayer.seekTo(sec, true);
+          saveResumeState(true, sec);
         }
       }
 
@@ -6161,6 +6495,7 @@
             pauseVerifyTimer = null;
             if (deck === audio && state.playbackMode === "audio" && !isLoadingTrack && !isAttemptingDirectAudio && audio.paused) {
               setPlayIcon(false);
+              saveResumeState(true, null, false);
             }
           }, 90);
         });
@@ -6176,6 +6511,7 @@
           }
           const dur = Number.isFinite(deck.duration) ? deck.duration : (currentTrack()?.duration || 0);
           updateProgressUI(deck.currentTime, dur);
+          saveResumeState(false);
         });
         deck.addEventListener("error", () => {
           if (deck !== audio) {
@@ -6455,7 +6791,11 @@
       });
       $("albumModalShuffle").addEventListener("click", () => {
         if (!state.activeAlbumTracks.length) return;
-        const shuffled = [...state.activeAlbumTracks].sort(() => Math.random() - 0.5);
+        const shuffled = [...state.activeAlbumTracks];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
         albumModal.classList.remove("open");
         playFromList(shuffled[0], shuffled);
       });
@@ -6531,21 +6871,24 @@
           return;
         }
         if (audio.paused) {
+          const curT = currentTrack();
+          const resumeSec = (curT && trackKey(curT) === pendingResumeTrackKey) ? pendingResumeSec : 0;
           if (!audio.src || audio.src === SILENT_WAV) {
-            playAtIndex(state.currentIndex);
+            playAtIndex(state.currentIndex, "jump", resumeSec);
             return;
           }
           cancelDeckFade(audio);
           audio.muted = false;
           if (!IS_IOS_SAFARI) audio.volume = getTargetVolume();
-          audio.play().then(() => setPlayIcon(true)).catch(() => {
-            playAtIndex(state.currentIndex);
+          audio.play().then(() => { setPlayIcon(true); saveResumeState(true, null, true); }).catch(() => {
+            playAtIndex(state.currentIndex, "jump", getEffectiveCurrentTime());
           });
         } else {
           cancelDeckFade(audio);
           audio.pause();
           if (!IS_IOS_SAFARI) audio.volume = getTargetVolume();
           setPlayIcon(false);
+          saveResumeState(true, null, false);
         }
       }
 
@@ -6560,12 +6903,14 @@
         $("shuffleBtn").classList.toggle("toggle-active", state.shuffle);
         npShuffleBtn.classList.toggle("toggle-active", state.shuffle);
         if (state.currentIndex >= 0) prefetchQueueAhead(state.currentIndex);
+        saveResumeState(true);
       });
       $("repeatBtn").addEventListener("click", () => {
         state.repeat = !state.repeat;
         $("repeatBtn").classList.toggle("toggle-active", state.repeat);
         npRepeatBtn.classList.toggle("toggle-active", state.repeat);
         if (!state.repeat && state.currentIndex >= 0) prefetchQueueAhead(state.currentIndex);
+        saveResumeState(true);
       });
 
       barLikeBtn.addEventListener("click", (e) => {
@@ -6581,20 +6926,35 @@
       $("npPrevBtn").addEventListener("click", () => playPrev(false));
       $("npNextBtn").addEventListener("click", playNext);
       npLikeBtn.addEventListener("click", () => toggleLike(currentTrack()));
-      npSeekBar.addEventListener("input", () => {
-        const cur = currentTrack();
-        if (!cur || cur.isLive) return;
-        const v = Number(npSeekBar.value);
-        const dur = Number(npSeekBar.max) || 0;
+      let seekPendingVal = null;
+
+      function applySeekPreview(v, dur) {
         curTime.textContent = fmtTime(v);
         npCurTime.textContent = fmtTime(v);
         seekBar.value = String(v);
+        npSeekBar.value = String(v);
         if (dur > 0) {
           const pct = Math.min(100, (v / dur) * 100);
           seekBar.style.background = `linear-gradient(to right, #22c55e ${pct}%, rgba(255,255,255,0.18) ${pct}%)`;
           npSeekBar.style.background = `linear-gradient(to right, #ffffff ${pct}%, rgba(255,255,255,0.24) ${pct}%)`;
         }
-        seekTo(v);
+      }
+
+      function commitSeekIfPending() {
+        if (seekPendingVal === null) return;
+        const v = seekPendingVal;
+        seekPendingVal = null;
+        const cur = currentTrack();
+        if (cur && !cur.isLive) seekTo(v);
+      }
+
+      npSeekBar.addEventListener("input", () => {
+        const cur = currentTrack();
+        if (!cur || cur.isLive) return;
+        const v = Number(npSeekBar.value);
+        applySeekPreview(v, Number(npSeekBar.max) || 0);
+        if (isSeeking) seekPendingVal = v;
+        else seekTo(v);
       });
 
       npShuffleBtn.addEventListener("click", () => $("shuffleBtn").click());
@@ -6995,28 +7355,36 @@
       });
 
       [seekBar, npSeekBar].forEach((bar) => {
-        bar.addEventListener("pointerdown", () => { isSeeking = true; });
-        bar.addEventListener("touchstart", () => { isSeeking = true; }, { passive: true });
-        bar.addEventListener("pointerup", () => { isSeeking = false; });
-        bar.addEventListener("pointercancel", () => { isSeeking = false; });
-        bar.addEventListener("touchend", () => { isSeeking = false; }, { passive: true });
-        bar.addEventListener("touchcancel", () => { isSeeking = false; }, { passive: true });
-        bar.addEventListener("change", () => { isSeeking = false; seekTo(Number(bar.value)); });
+        const startSeek = () => {
+          const cur = currentTrack();
+          if (!cur || cur.isLive) return;
+          isSeeking = true;
+        };
+        const endSeek = () => {
+          if (!isSeeking) return;
+          isSeeking = false;
+          setTimeout(commitSeekIfPending, 0);
+        };
+        bar.addEventListener("pointerdown", startSeek);
+        bar.addEventListener("touchstart", startSeek, { passive: true });
+        bar.addEventListener("pointerup", endSeek);
+        bar.addEventListener("pointercancel", endSeek);
+        bar.addEventListener("touchend", endSeek, { passive: true });
+        bar.addEventListener("touchcancel", endSeek, { passive: true });
+        bar.addEventListener("change", () => {
+          isSeeking = false;
+          seekPendingVal = null;
+          const cur = currentTrack();
+          if (cur && !cur.isLive) seekTo(Number(bar.value));
+        });
       });
       seekBar.addEventListener("input", () => {
         const cur = currentTrack();
         if (!cur || cur.isLive) return;
         const v = Number(seekBar.value);
-        const dur = Number(seekBar.max) || 0;
-        curTime.textContent = fmtTime(v);
-        npCurTime.textContent = fmtTime(v);
-        npSeekBar.value = String(v);
-        if (dur > 0) {
-          const pct = Math.min(100, (v / dur) * 100);
-          seekBar.style.background = `linear-gradient(to right, #22c55e ${pct}%, rgba(255,255,255,0.18) ${pct}%)`;
-          npSeekBar.style.background = `linear-gradient(to right, #ffffff ${pct}%, rgba(255,255,255,0.24) ${pct}%)`;
-        }
-        seekTo(v);
+        applySeekPreview(v, Number(seekBar.max) || 0);
+        if (isSeeking) seekPendingVal = v;
+        else seekTo(v);
       });
       volBar.addEventListener("input", () => {
         cancelDeckFade(audio);
@@ -7051,6 +7419,7 @@
           youtubeAudioOnly: state.youtubeAudioOnly,
           smoothTransitions: state.smoothTransitions,
           autoPlaySearch: state.autoPlaySearch,
+          autoResumeOnOpen: state.autoResumeOnOpen,
           pauseHistory: state.pauseHistory
         });
       }
@@ -7071,6 +7440,7 @@
         $("ytAudioOnlyToggle").checked = state.youtubeAudioOnly;
         $("smoothTransitionsToggle").checked = state.smoothTransitions;
         $("autoPlaySearchToggle").checked = state.autoPlaySearch;
+        $("autoResumeToggle").checked = state.autoResumeOnOpen;
         $("pauseHistoryToggle").checked = state.pauseHistory;
         if (!state.sleepTimerEnd || state.sleepTimerEnd <= Date.now()) {
           $("sleepTimerSelect").value = "0";
@@ -7159,6 +7529,17 @@
       $("autoPlaySearchToggle").addEventListener("change", (e) => {
         state.autoPlaySearch = e.target.checked;
         persistUserSettings();
+      });
+
+      $("autoResumeToggle").addEventListener("change", (e) => {
+        state.autoResumeOnOpen = e.target.checked;
+        persistUserSettings();
+        showToast(
+          state.autoResumeOnOpen
+            ? "Auto-resume on reopen enabled."
+            : "Auto-resume disabled (position still saved for 1-tap play).",
+          true
+        );
       });
 
       $("pauseHistoryToggle").addEventListener("change", (e) => {
@@ -7350,6 +7731,37 @@
         }
       });
 
+      function applyExternalConfigObj(cfg) {
+        if (!cfg || typeof cfg !== "object") return;
+        if (!window.MusicXAndroid && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
+          CUSTOM_AUDIO_API = cfg.audioApi.trim().replace(/\/$/, "");
+          // Warm up free cloud server in background so first song plays faster
+          fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
+        }
+        if (Array.isArray(cfg.saavnMirrors) && cfg.saavnMirrors.length) {
+          const incoming = cfg.saavnMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
+          if (incoming.length) {
+            DEFAULT_SAAVN_MIRRORS = [...new Set([...incoming, ...DEFAULT_SAAVN_MIRRORS])];
+            if (state.saavnUrl !== DEFAULT_SAAVN_MIRRORS[0]) {
+              state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];
+              lastGoodSaavnMirror = "";
+            }
+          }
+        }
+        if (Array.isArray(cfg.pipedMirrors) && cfg.pipedMirrors.length) {
+          const incoming = cfg.pipedMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
+          DEFAULT_PIPED_INSTANCES = [...new Set([...incoming, ...DEFAULT_PIPED_INSTANCES])];
+        }
+        if (Array.isArray(cfg.invidiousMirrors) && cfg.invidiousMirrors.length) {
+          const incoming = cfg.invidiousMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
+          DEFAULT_INVIDIOUS_INSTANCES = [...new Set([...incoming, ...DEFAULT_INVIDIOUS_INSTANCES])];
+        }
+      }
+
+      // Apply last known config.json synchronously on boot so private mirrors work instantly even offline/slow 3G
+      const cachedExtCfg = loadJson(STORAGE_CONFIG_CACHE, null);
+      if (cachedExtCfg) applyExternalConfigObj(cachedExtCfg);
+
       // Load external config.json (if hosted on GitHub Pages) and register PWA Service Worker
       async function loadExternalConfig() {
         // Inside Android APK: always point to & verify the on-device NewPipeExtractor server first (even if config.json fails!)
@@ -7366,27 +7778,13 @@
         }
         if (window.location.protocol === "file:") return;
         try {
-          const cfg = await fetchJson(`./config.json?t=${Date.now()}`, {}, 4000);
-          if (!window.MusicXAndroid && cfg && typeof cfg.audioApi === "string" && cfg.audioApi.trim()) {
-            CUSTOM_AUDIO_API = cfg.audioApi.trim().replace(/\/$/, "");
-            // Warm up free cloud server in background so first song plays faster
-            fetch(`${CUSTOM_AUDIO_API}/health`, { mode: "cors" }).catch(() => {});
-          }
-          if (Array.isArray(cfg.saavnMirrors) && cfg.saavnMirrors.length) {
-            const incoming = cfg.saavnMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
-            DEFAULT_SAAVN_MIRRORS = [...new Set([...incoming, ...DEFAULT_SAAVN_MIRRORS])];
-            if (!savedSettings.saavnUrl && DEFAULT_SAAVN_MIRRORS.length) state.saavnUrl = DEFAULT_SAAVN_MIRRORS[0];
-          }
-          if (Array.isArray(cfg.pipedMirrors) && cfg.pipedMirrors.length) {
-            const incoming = cfg.pipedMirrors.map((u) => String(u).replace(/\/$/, ""));
-            DEFAULT_PIPED_INSTANCES = [...new Set([...incoming, ...DEFAULT_PIPED_INSTANCES])];
-          }
-          if (Array.isArray(cfg.invidiousMirrors) && cfg.invidiousMirrors.length) {
-            const incoming = cfg.invidiousMirrors.map((u) => String(u).replace(/\/$/, ""));
-            DEFAULT_INVIDIOUS_INSTANCES = [...new Set([...incoming, ...DEFAULT_INVIDIOUS_INSTANCES])];
+          const cfg = await fetchJson(`./config.json?t=${Date.now()}`, {}, 2500);
+          if (cfg && typeof cfg === "object") {
+            applyExternalConfigObj(cfg);
+            saveJson(STORAGE_CONFIG_CACHE, cfg);
           }
         } catch {
-          // Optional file — built-in defaults remain active
+          // Optional file — cached config or built-in defaults remain active
         }
       }
 
@@ -7408,30 +7806,45 @@
           resetArtSwipeVisuals(false);
         }
         if (action === "play") {
+          if (isLoadingTrack) return;
           if (state.playbackMode === "audio") {
+            const curT = currentTrack();
+            const resumeSec = (curT && trackKey(curT) === pendingResumeTrackKey) ? pendingResumeSec : 0;
             if (!audio.src || audio.src === SILENT_WAV) {
-              if (state.currentIndex >= 0) playAtIndex(state.currentIndex);
+              if (state.currentIndex >= 0) playAtIndex(state.currentIndex, "jump", resumeSec);
               return;
             }
             cancelDeckFade(audio);
             audio.muted = false;
             if (!IS_IOS_SAFARI) audio.volume = getTargetVolume();
-            audio.play().then(() => setPlayIcon(true)).catch(() => {
-              if (state.currentIndex >= 0) playAtIndex(state.currentIndex);
+            audio.play().then(() => { setPlayIcon(true); saveResumeState(true, null, true); }).catch(() => {
+              if (state.currentIndex >= 0) playAtIndex(state.currentIndex, "jump", getEffectiveCurrentTime());
             });
           } else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.playVideo) {
             ytPlayer.playVideo();
             setPlayIcon(true);
+            saveResumeState(true, null, true);
           }
         } else if (action === "pause") {
+          // Critical: abort any in-flight track load if headphones unplug (ACTION_AUDIO_BECOMING_NOISY) or user taps notification Pause!
+          if (isLoadingTrack) {
+            state.playToken++;
+            isLoadingTrack = false;
+            clearBufferingDelay();
+            stopAllPlayback(true);
+            setPlayIcon(false);
+            return;
+          }
           if (state.playbackMode === "audio") {
             cancelDeckFade(audio);
             audio.pause();
             if (!IS_IOS_SAFARI) audio.volume = getTargetVolume();
             setPlayIcon(false);
+            saveResumeState(true, null, false);
           } else if (state.playbackMode === "yt-embed" && ytPlayer && ytPlayer.pauseVideo) {
             ytPlayer.pauseVideo();
             setPlayIcon(false);
+            saveResumeState(true, null, false);
           }
         } else if (action === "next") {
           playNext();
@@ -7448,11 +7861,23 @@
         return false;
       };
 
-      // Repair any legacy mismatched covers saved in localStorage, then boot Home Screen
+      window.__musicXSaveState = () => saveResumeState(true);
+
+      // Repair any legacy mismatched covers saved in localStorage, restore last session, then boot Home Screen
       repairStoredTracksOnBoot();
       renderSidebarPlaylists();
-      renderPlayerUI();
-      loadExternalConfig().finally(() => loadHomeMood("default"));
+      const restoredSession = restorePlaybackState();
+      if (!restoredSession) renderPlayerUI();
+      loadExternalConfig().finally(() => {
+        loadHomeMood("default");
+        if (restoredSession && currentTrack() && trackKey(currentTrack()) === pendingResumeTrackKey && (!audio.src || audio.src === SILENT_WAV)) {
+          if (pendingResumeAutoPlay) {
+            playAtIndex(state.currentIndex, "jump", pendingResumeSec, true);
+          } else {
+            prefetchTrackAudio(currentTrack());
+          }
+        }
+      });
     })();
   </script>
 </body>
