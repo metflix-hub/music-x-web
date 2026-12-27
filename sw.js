@@ -1,10 +1,10 @@
-const CACHE_NAME = "music-x-shell-v27";
+const CACHE_NAME = "music-x-shell-v42";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(SHELL_ASSETS.map((asset) => cache.add(asset).catch(() => {})))
+      Promise.all(SHELL_ASSETS.map((asset) => cache.add(asset).catch(() => {})))
     ).catch(() => {})
   );
   self.skipWaiting();
@@ -12,11 +12,10 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -45,16 +44,22 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(isHtmlNav ? req.url : req, isHtmlNav ? { cache: "no-cache" } : undefined)
       .then((res) => {
-        if (res && res.ok) {
+        if (res && res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
         }
         return res;
       })
       .catch(() =>
-        caches.match(req, { ignoreSearch: true }).then((hit) =>
-          hit || (isHtmlNav ? caches.match("./index.html", { ignoreSearch: true }) : undefined)
-        )
+        caches.match(req, { ignoreSearch: true }).then((hit) => {
+          if (hit) return hit;
+          if (isHtmlNav) {
+            return caches.match("./index.html", { ignoreSearch: true }).then(
+              (shell) => shell || new Response("Offline", { status: 503, statusText: "Offline" })
+            );
+          }
+          return new Response("", { status: 503, statusText: "Offline" });
+        })
       )
   );
 });
