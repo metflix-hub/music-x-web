@@ -5358,6 +5358,42 @@
               },
               onError: () => {
                 if (state.playbackMode !== "yt-embed" || ytSessionToken !== state.playToken) return;
+                const errTok = state.playToken;
+                const curT = currentTrack();
+                if (curT && !curT.isPlaylist) {
+                  findCleanSaavnMatch(curT, true, true).then((matches) => {
+                    if (errTok !== state.playToken || !matches.length) {
+                      if (errTok === state.playToken) {
+                        showToast('YouTube blocked embedded playback — tap "Try 320k Studio Audio" or pick another version.');
+                        setPlayIcon(false);
+                      }
+                      return;
+                    }
+                    clearStageEmbed(true);
+                    state.playbackMode = "audio";
+                    tryDirectAudioUrl(matches[0].streamUrl, curT, errTok, 8500, 0).then((ok) => {
+                      if (errTok !== state.playToken) return;
+                      if (ok) {
+                        curT.resolvedDirectUrl = matches[0].streamUrl;
+                        curT.resolvedFromSaavn = true;
+                        curT.downloadUrl = matches[0].downloadUrl || matches[0].streamUrl;
+                        npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Audio · Instant`;
+                        renderStageActions(curT);
+                        updateMediaSession(curT);
+                        hideToast();
+                      } else {
+                        showToast('YouTube blocked embedded playback — try another version.');
+                        setPlayIcon(false);
+                      }
+                    });
+                  }).catch(() => {
+                    if (errTok === state.playToken) {
+                      showToast('YouTube blocked embedded playback — try another version.');
+                      setPlayIcon(false);
+                    }
+                  });
+                  return;
+                }
                 showToast('This YouTube track blocks embedded playback — try another version.');
                 setPlayIcon(false);
               }
@@ -5418,8 +5454,11 @@
 
       function stripTrackNoise(title) {
         return String(title || "")
-          .replace(/\((?:Official|Lyrics?|Lyrical|Full|Audio|Video|HD|4K|From\s+|Feat\.?|Ft\.?)[^()]*\)/gi, " ")
-          .replace(/\[(?:Official|Lyrics?|Lyrical|Full|Audio|Video|HD|4K|From\s+|Feat\.?|Ft\.?)[^\[\]]*\]/gi, " ")
+          .replace(/[“”]/g, '"')
+          .replace(/[‘’]/g, "'")
+          .replace(/\((?:Official|Lyrics?|Lyrical|Full|Audio|Video|HD|4K|From\s+|Feat\.?|Ft\.?|Single|Hindi|Punjabi|Tamil|Telugu|Film|Original|Album|Radio)[^()]*\)/gi, " ")
+          .replace(/\[(?:Official|Lyrics?|Lyrical|Full|Audio|Video|HD|4K|From\s+|Feat\.?|Ft\.?|Single|Hindi|Punjabi|Tamil|Telugu|Film|Original|Album|Radio)[^\[\]]*\]/gi, " ")
+          .replace(/\((?:From\s+|Official|Lyrics?|Full|Audio|Video|Hindi|Single)[^()]*$/gi, " ")
           .replace(/\s*[-|–—]\s*(?:Official|Full\s+Song|Full\s+Audio|Full\s+Video|Lyrical|Lyrics|Audio|Video|HD|4K).*$/i, " ")
           .replace(/\s+/g, " ")
           .trim();
@@ -5434,12 +5473,13 @@
           .filter((w) => w.length > 0);
       }
 
+      // Reject real alternate versions (remix/lofi/unplugged/cover/instrumental), NEVER standard "Single Version" / "Film Version" / "Hindi Version"
       const VERSION_QUALIFIER_RES = [
         /\bremix\b/i, /\breprise\b/i, /\bunplugged\b/i, /\blo[- ]?fi\b/i,
-        /\bslowed\b/i, /\breverb\b/i, /\bacoustic\b/i, /\bfemale\b/i,
-        /\bmale\b/i, /\bsad\s+version\b/i, /\bcover\b/i, /\blive\b/i,
-        /\bmashup\b/i, /\bdj\b/i, /\bclub\s+mix\b/i, /\bdance\s+mix\b/i,
-        /\bextended\b/i, /\binstrumental\b/i, /\bversion\b/i
+        /\bslowed\b/i, /\breverb\b/i, /\bsped\s*up\b/i, /\bacoustic\b/i,
+        /\bfemale\b/i, /\bmale\b/i, /\bsad\s+version\b/i, /\bcover\b/i,
+        /\blive\b/i, /\bmashup\b/i, /\bdj\b/i, /\bclub\s+mix\b/i,
+        /\bdance\s+mix\b/i, /\bextended\b/i, /\binstrumental\b/i, /\b8d\b/i
       ];
 
       function hasVersionMismatch(wantRaw, candRaw) {
@@ -5451,12 +5491,14 @@
         return false;
       }
 
-      async function findCleanSaavnMatch(sourceTrack, highPriority = false) {
+      const LABEL_CHANNEL_RE = /\b(t-?series|sony\s*music|zee\s*music|tips\s*(?:official|music)?|yrf|saregama|marvel\s*music|universal\s*music|warner\s*music|dharma|speed\s*records|white\s*hill|desi\s*melodies|vevo|times\s*music|eros\s*now|shemaroo|jio\s*studios|junglee\s*music|think\s*music|aditya\s*music|lahari\s*music)\b/i;
+
+      async function findCleanSaavnMatch(sourceTrack, highPriority = false, relaxedArtist = false) {
         const cleanTitle = stripTrackNoise(sourceTrack.title);
         const rawArtists = Array.isArray(sourceTrack.artists) ? sourceTrack.artists : [];
         const cleanArtists = rawArtists
           .map((a) => String(a || "").replace(/ - Topic$/i, "").trim())
-          .filter((a) => a && !/^(Spotify|YouTube|YouTube Music|Various Artists)$/i.test(a));
+          .filter((a) => a && !/^(Spotify|YouTube|YouTube Music|Various Artists)$/i.test(a) && !LABEL_CHANNEL_RE.test(a));
         const primaryArtist = cleanArtists[0] || "";
         const q = `${cleanTitle} ${primaryArtist}`.trim();
         if (!q || !cleanTitle) return [];
@@ -5468,7 +5510,7 @@
         const wantSet = new Set(wantTokens);
         const wantDur = Number(sourceTrack.duration) || 0;
 
-        const artistStop = new Set(["the", "and", "feat", "music", "official", "records", "india", "series", "sony", "zee", "tips", "tseries", "yrf", "saregama"]);
+        const artistStop = new Set(["the", "and", "feat", "music", "official", "records", "india", "series", "sony", "zee", "tips", "tseries", "yrf", "saregama", "studios", "entertainment", "films", "pictures", "channel", "vevo"]);
         const artistTokens = cleanArtists
           .join(" ")
           .toLowerCase()
@@ -5517,19 +5559,20 @@
                 if (primaryCandTokens.has(tok)) primaryArtistHits++;
                 if (allCandTokens.has(tok)) allArtistHits++;
               }
-              if (allArtistHits === 0) continue;
+              if (allArtistHits === 0 && !(relaxedArtist && exactTitle && wantTokens.length >= 2)) continue;
             }
 
-            // Duration sanity check: if both durations are known, reject >15s drift
+            // Duration sanity check: allow up to 35-45s difference (official YT videos often have cinematic intros/outros)
             const durDiff = (wantDur > 30 && c.duration > 30) ? Math.abs(c.duration - wantDur) : 0;
-            if (wantDur > 30 && c.duration > 30 && durDiff > 15) continue;
+            const maxDurDiff = (exactTitle && allArtistHits > 0) ? 45 : 30;
+            if (wantDur > 30 && c.duration > 30 && durDiff > maxDurDiff) continue;
 
             let score = 0;
             if (exactTitle) score += 100;
             else score += Math.round((wantRecall + candPrecision) * 40);
             if (primaryArtistHits > 0) score += 60 + primaryArtistHits * 10;
             else if (allArtistHits > 0) score += 25 + allArtistHits * 5;
-            if (wantDur > 30 && c.duration > 30) score += Math.max(0, 20 - durDiff);
+            if (wantDur > 30 && c.duration > 30) score += Math.max(0, 25 - durDiff);
 
             scored.push({ track: c, score });
           }
@@ -5563,7 +5606,7 @@
           }
         }
 
-        const matches = await findCleanSaavnMatch(sourceTrack, true);
+        const matches = await findCleanSaavnMatch(sourceTrack, true, true);
         if (state.playToken !== startToken) return;
         if (matches.length) {
           hideToast();
@@ -5743,6 +5786,13 @@
           bridgeBtn.type = "button";
           bridgeBtn.className = "white-play-btn";
           bridgeBtn.textContent = "▶ Stream Full 320k Free";
+          bridgeBtn.addEventListener("click", () => matchAndPlayFullTrack(track));
+          stageActions.appendChild(bridgeBtn);
+        } else if (track.source === "ytmusic" && state.playbackMode === "yt-embed" && !track.isPlaylist) {
+          const bridgeBtn = document.createElement("button");
+          bridgeBtn.type = "button";
+          bridgeBtn.className = "white-play-btn";
+          bridgeBtn.textContent = "▶ Try 320k Studio Audio";
           bridgeBtn.addEventListener("click", () => matchAndPlayFullTrack(track));
           stageActions.appendChild(bridgeBtn);
         }
@@ -6133,8 +6183,12 @@
             }
 
             // 3. Strictly verified JioSaavn 320k match (primary fast path on iPhone/Web; backup on Android if a YT video is restricted)
-            const cleanSaavn = await findCleanSaavnMatch(track, true);
+            let cleanSaavn = await findCleanSaavnMatch(track, true, false);
             if (token !== state.playToken) return;
+            if (!cleanSaavn.length && isNativeAndroid) {
+              cleanSaavn = await findCleanSaavnMatch(track, true, true);
+              if (token !== state.playToken) return;
+            }
             if (cleanSaavn.length) {
               const saavnUrl = cleanSaavn[0].streamUrl;
               if (saavnUrl && !failedUrls.has(saavnUrl)) {
