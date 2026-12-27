@@ -1,12 +1,12 @@
 {
-  "version": "1.3.0",
-  "versionCode": 5,
+  "version": "1.3.1",
+  "versionCode": 6,
   "downloadUrl": "https://github.com/metflix-hub/music-x-web/releases/latest/download/Music-X-latest.apk",
   "forceUpdate": false,
   "changelog": [
+    "Live scrubbable playback progress bar in the Android notification & lock screen",
     "Spotify-style background reconnect when swiped from Recents (zero ghost audio)",
     "Auto-resume from your exact timestamp & queue after reopening",
-    "Private Cloudflare Worker JioSaavn mirror support & faster playback",
-    "Fixed lyrics loading flash and smoother mobile seek & notification controls"
+    "Private Cloudflare Worker JioSaavn mirror support & faster playback"
   ]
 }
