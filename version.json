@@ -1,12 +1,12 @@
 {
-  "version": "1.3.1",
-  "versionCode": 6,
+  "version": "1.3.2",
+  "versionCode": 7,
   "downloadUrl": "https://github.com/metflix-hub/music-x-web/releases/latest/download/Music-X-latest.apk",
   "forceUpdate": false,
   "changelog": [
-    "Live scrubbable playback progress bar in the Android notification & lock screen",
-    "Spotify-style background reconnect when swiped from Recents (zero ghost audio)",
-    "Auto-resume from your exact timestamp & queue after reopening",
-    "Private Cloudflare Worker JioSaavn mirror support & faster playback"
+    "Fixes YouTube bot checks & 60s cutoffs with VISIONOS -> iOS -> Android VR full-length audio engine + smart cooldown",
+    "Remote hot-configurable YouTube clients via config.json (future-proof without APK rebuilds)",
+    "Original-language track selection (avoids AI-dubbed YouTube audio) + WebView crash self-healing",
+    "Improved JioSaavn 320k studio fallback & mid-song drop recovery + Kotlin 2.4.21 & NewPipeExtractor v0.27.2"
   ]
 }
