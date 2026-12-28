@@ -845,6 +845,83 @@
       backdrop-filter: blur(6px);
     }
 
+    .card-remove-btn {
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(2, 3, 2, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      color: rgba(255, 255, 255, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0;
+      z-index: 3;
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+    }
+
+    .ytm-card:hover .card-remove-btn,
+    .ytm-card:focus-within .card-remove-btn { opacity: 1; }
+
+    .card-remove-btn:hover {
+      background: rgba(239, 68, 68, 0.88);
+      border-color: rgba(252, 165, 165, 0.7);
+      color: #fff;
+      transform: scale(1.06);
+    }
+
+    .row-remove {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-sec);
+      font-size: 13px;
+      opacity: 0.45;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .qp-row:hover .row-remove,
+    .qp-row:focus-within .row-remove { opacity: 0.9; }
+    .row-remove:hover { background: rgba(239, 68, 68, 0.22); color: #fca5a5; opacity: 1; }
+
+    @media (hover: none), (pointer: coarse) {
+      .card-remove-btn { opacity: 0.82; }
+      .row-remove { opacity: 0.72; }
+    }
+
+    .toast-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .toast-undo-btn {
+      display: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.2);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toast-undo-btn.show { display: inline-flex; }
+
+    .src-tag.chart { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+
     .card-album-badge {
       position: absolute;
       left: 8px;
@@ -1841,6 +1918,9 @@
       .stage-art-box, .stage-embed-box.yt-ratio { width: min(86vw, 350px); }
       .np-title { font-size: 20px; }
       .shelf-title { font-size: 22px; }
+      .shelf-controls { gap: 6px; }
+      .scroll-arrow { display: none; }
+      .outline-pill { height: 32px; padding: 0 11px; font-size: 12px; }
       .quick-picks-grid { grid-auto-columns: minmax(270px, 85vw); }
       .ytm-card { width: 152px; }
       .ytm-card-art { width: 152px; height: 152px; }
@@ -1852,7 +1932,10 @@
 
   <div class="toast-bar" id="toastBar">
     <span id="toastText"></span>
-    <button id="dismissToast" type="button" style="text-decoration:underline;flex-shrink:0;">Dismiss</button>
+    <span class="toast-actions">
+      <button id="toastUndoBtn" class="toast-undo-btn" type="button">Undo</button>
+      <button id="dismissToast" type="button" style="text-decoration:underline;flex-shrink:0;">Dismiss</button>
+    </span>
   </div>
 
   <div class="app-shell">
@@ -1948,7 +2031,7 @@
             <button class="mood-chip" data-mood="Commute" type="button">Commute</button>
           </div>
 
-          <!-- SHELF 1: QUICK PICKS (Signature 4-row YTM Grid — 24 Songs) -->
+          <!-- SHELF 1: QUICK PICKS (Personalized 4-row YTM Grid — 24 Songs) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
@@ -1956,6 +2039,7 @@
                 <h2 class="shelf-title" id="qpTitle">Quick picks</h2>
               </div>
               <div class="shelf-controls">
+                <button class="outline-pill" id="qpRefreshBtn" type="button" title="Refresh picks">↻ Refresh</button>
                 <button class="outline-pill" id="qpPlayAll" type="button">Play all</button>
                 <button class="scroll-arrow" data-scroll-target="quickPicksGrid" data-dir="-1" type="button">‹</button>
                 <button class="scroll-arrow" data-scroll-target="quickPicksGrid" data-dir="1" type="button">›</button>
@@ -1964,11 +2048,28 @@
             <div class="quick-picks-grid" id="quickPicksGrid"></div>
           </div>
 
-          <!-- SHELF 2: TRENDING NOW — INDIA TOP SONGS (Ranked Chart) -->
+          <!-- SHELF 1B: RECOMMENDED FOR YOU (Dynamic Taste-Based Recommendations) -->
+          <div class="shelf" id="recommendedShelf" style="display:none;">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker" id="recKicker">RECOMMENDED FOR YOU</div>
+                <h2 class="shelf-title" id="recTitle">Picked for your vibe</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="recRefreshBtn" type="button" title="Refresh recommendations">↻ Refresh</button>
+                <button class="outline-pill" id="recPlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="recommendedRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="recommendedRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="recommendedRow"></div>
+          </div>
+
+          <!-- SHELF 2: TRENDING NOW — INDIA TOP SONGS (Live Auto-Updating Chart) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">TOP CHARTS · 2026</div>
+                <div class="shelf-kicker" id="trendingSongsKicker">LIVE TOP CHARTS · INDIA</div>
                 <h2 class="shelf-title" id="trendingSongsTitle">Trending Now in India</h2>
               </div>
               <div class="shelf-controls">
@@ -1980,7 +2081,23 @@
             <div class="card-carousel" id="trendingSongsRow"></div>
           </div>
 
-          <!-- SHELF 3: TRENDING ALBUMS (Clickable Full Albums) -->
+          <!-- SHELF 2B: NEW RELEASES (Live India + Global Fresh Drops) -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker" id="newReleasesKicker">FRESH DROPS · LIVE</div>
+                <h2 class="shelf-title" id="newReleasesTitle">New Releases</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="newReleasesPlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="newReleasesRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="newReleasesRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="newReleasesRow"></div>
+          </div>
+
+          <!-- SHELF 3: TRENDING ALBUMS (Live India Albums) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
@@ -1995,11 +2112,11 @@
             <div class="card-carousel" id="trendingAlbumsRow"></div>
           </div>
 
-          <!-- SHELF 4: LISTEN AGAIN -->
+          <!-- SHELF 4: LISTEN AGAIN (With Individual Song Removal) -->
           <div class="shelf" id="listenAgainShelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">MUSIC X</div>
+                <div class="shelf-kicker" id="listenAgainKicker">YOUR HISTORY · TAP ✕ TO REMOVE</div>
                 <h2 class="shelf-title">Listen again</h2>
               </div>
               <div class="shelf-controls">
@@ -2010,11 +2127,43 @@
             <div class="card-carousel" id="listenAgainRow"></div>
           </div>
 
-          <!-- SHELF 5: BOLLYWOOD & INDIAN HITS -->
+          <!-- SHELF 5: GLOBAL TRENDING SONGS (Live World Top Chart) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">HINDI &amp; FILM HITS</div>
+                <div class="shelf-kicker" id="globalTrendingKicker">WORLDWIDE TOP CHARTS · LIVE</div>
+                <h2 class="shelf-title" id="globalTrendingTitle">Global Trending Songs</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="globalTrendingPlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="globalTrendingRow" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="globalTrendingRow" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="globalTrendingRow"></div>
+          </div>
+
+          <!-- SHELF 6: ENGLISH POP & HITS (Live English Chart + Official YT Audio) -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker" id="englishHitsKicker">ENGLISH POP &amp; INTERNATIONAL · LIVE</div>
+                <h2 class="shelf-title" id="shelf4Title">English Songs &amp; Pop Hits</h2>
+              </div>
+              <div class="shelf-controls">
+                <button class="outline-pill" id="shelf4PlayAll" type="button">Play all</button>
+                <button class="scroll-arrow" data-scroll-target="shelf4Row" data-dir="-1" type="button">‹</button>
+                <button class="scroll-arrow" data-scroll-target="shelf4Row" data-dir="1" type="button">›</button>
+              </div>
+            </div>
+            <div class="card-carousel" id="shelf4Row"></div>
+          </div>
+
+          <!-- SHELF 7: BOLLYWOOD & INDIAN HITS (Live Editorial + Curated) -->
+          <div class="shelf">
+            <div class="shelf-head">
+              <div>
+                <div class="shelf-kicker">HINDI &amp; FILM HITS · LIVE</div>
                 <h2 class="shelf-title" id="shelf3Title">Bollywood &amp; Indian hits</h2>
               </div>
               <div class="shelf-controls">
@@ -2026,7 +2175,7 @@
             <div class="card-carousel" id="shelf3Row"></div>
           </div>
 
-          <!-- SHELF 6: ICONIC & TOP BOLLYWOOD ALBUMS -->
+          <!-- SHELF 8: ICONIC & TOP BOLLYWOOD ALBUMS -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
@@ -2041,11 +2190,11 @@
             <div class="card-carousel" id="bollywoodAlbumsRow"></div>
           </div>
 
-          <!-- SHELF 7: PUNJABI, INDIE & DESI VIBES -->
+          <!-- SHELF 9: PUNJABI, INDIE & DESI VIBES (Live Chart + Curated) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">PUNJABI &amp; INDIE POP</div>
+                <div class="shelf-kicker">PUNJABI &amp; INDIE POP · LIVE</div>
                 <h2 class="shelf-title" id="punjabiIndieTitle">Punjabi &amp; Indie Trending</h2>
               </div>
               <div class="shelf-controls">
@@ -2057,27 +2206,11 @@
             <div class="card-carousel" id="punjabiIndieRow"></div>
           </div>
 
-          <!-- SHELF 8: GLOBAL & ENGLISH TOP PICKS -->
+          <!-- SHELF 10: GLOBAL HIT ALBUMS & NEW RELEASES (Live Deezer + Real Tracklists) -->
           <div class="shelf">
             <div class="shelf-head">
               <div>
-                <div class="shelf-kicker">GLOBAL CHARTS</div>
-                <h2 class="shelf-title" id="shelf4Title">Global favourites</h2>
-              </div>
-              <div class="shelf-controls">
-                <button class="outline-pill" id="shelf4PlayAll" type="button">Play all</button>
-                <button class="scroll-arrow" data-scroll-target="shelf4Row" data-dir="-1" type="button">‹</button>
-                <button class="scroll-arrow" data-scroll-target="shelf4Row" data-dir="1" type="button">›</button>
-              </div>
-            </div>
-            <div class="card-carousel" id="shelf4Row"></div>
-          </div>
-
-          <!-- SHELF 9: GLOBAL & ICONIC ALBUMS -->
-          <div class="shelf">
-            <div class="shelf-head">
-              <div>
-                <div class="shelf-kicker">INTERNATIONAL RELEASES</div>
+                <div class="shelf-kicker">INTERNATIONAL RELEASES · LIVE</div>
                 <h2 class="shelf-title" id="globalAlbumsTitle">Global Hit Albums</h2>
               </div>
               <div class="shelf-controls">
@@ -2442,6 +2575,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;">
           <button class="danger-pill" id="clearSearchHistBtn" type="button">Clear search history</button>
           <button class="danger-pill" id="clearPlayHistBtn" type="button">Clear play history</button>
+          <button class="outline-pill" id="restoreHiddenBtn" type="button" style="height:34px;font-size:12px;">Restore hidden items (0)</button>
         </div>
       </div>
 
@@ -2514,9 +2648,11 @@
       const STORAGE_PLAYLISTS = "music_x_ytm_playlists_v1";
       const STORAGE_SETTINGS = "music_x_ytm_settings_v1";
       const STORAGE_SEARCH_HIST = "music_x_ytm_search_hist_v1";
-      const STORAGE_HOME_CACHE = "music_x_ytm_home_cache_v1";
+      const STORAGE_HOME_CACHE = "music_x_ytm_home_cache_v2";
       const STORAGE_CONFIG_CACHE = "music_x_ytm_config_cache_v1";
       const STORAGE_RESUME = "music_x_ytm_resume_v1";
+      const STORAGE_HIDDEN = "music_x_ytm_hidden_v1";
+      const STORAGE_PLAY_STATS = "music_x_ytm_play_stats_v1";
 
       let DEFAULT_SAAVN_MIRRORS = [
         "https://saavn.sumit.co",
@@ -2822,8 +2958,11 @@
         drawerTab: "lyrics", // "queue" | "lyrics" | "related"
         activeMood: "default",
         homeQuickPicks: [],
+        homeRecommended: [],
         homeTrendingSongs: [],
+        homeNewReleases: [],
         homeTrendingAlbums: [],
+        homeGlobalTrending: [],
         homeShelf3: [],
         homeBollywoodAlbums: [],
         homePunjabiIndie: [],
@@ -2836,6 +2975,8 @@
         likes: loadJson(STORAGE_LIKES, []),
         recent: loadJson(STORAGE_RECENT, []),
         playlists: loadJson(STORAGE_PLAYLISTS, []),
+        hidden: loadJson(STORAGE_HIDDEN, { tracks: [], albums: [] }),
+        playStats: loadJson(STORAGE_PLAY_STATS, { artists: {}, tracks: {} }),
         queue: [],
         currentIndex: -1,
         playbackMode: "audio", // "audio" | "yt-embed" | "spotify-embed"
@@ -2873,10 +3014,14 @@
       const searchSuggestBox = $("searchSuggestBox");
       const toastBar = $("toastBar");
       const toastText = $("toastText");
+      const toastUndoBtn = $("toastUndoBtn");
       const quickPicksGrid = $("quickPicksGrid");
+      const recommendedRow = $("recommendedRow");
       const trendingSongsRow = $("trendingSongsRow");
+      const newReleasesRow = $("newReleasesRow");
       const trendingAlbumsRow = $("trendingAlbumsRow");
       const listenAgainRow = $("listenAgainRow");
+      const globalTrendingRow = $("globalTrendingRow");
       const shelf3Row = $("shelf3Row");
       const bollywoodAlbumsRow = $("bollywoodAlbumsRow");
       const punjabiIndieRow = $("punjabiIndieRow");
@@ -2944,19 +3089,317 @@
       function isLiked(t) { return Boolean(t && state.likes.some((x) => trackKey(x) === trackKey(t))); }
       function currentTrack() { return state.currentIndex >= 0 ? state.queue[state.currentIndex] : null; }
 
-      function showToast(msg, isInfo = false) {
+      let toastUndoCallback = null;
+
+      function showToast(msg, isInfo = false, undoFn = null) {
         if (toastAutoTimer) { clearTimeout(toastAutoTimer); toastAutoTimer = null; }
+        toastUndoCallback = typeof undoFn === "function" ? undoFn : null;
+        toastUndoBtn.classList.toggle("show", Boolean(toastUndoCallback));
         toastText.textContent = msg;
         toastBar.classList.toggle("info", isInfo);
         toastBar.classList.add("show");
         if (isInfo) {
-          toastAutoTimer = setTimeout(() => hideToast(), 4200);
+          toastAutoTimer = setTimeout(() => hideToast(), toastUndoCallback ? 6000 : 4200);
         }
       }
 
       function hideToast() {
         if (toastAutoTimer) { clearTimeout(toastAutoTimer); toastAutoTimer = null; }
+        toastUndoCallback = null;
+        toastUndoBtn.classList.remove("show");
         toastBar.classList.remove("show");
+      }
+
+      // Hidden items & personalized taste helpers
+      function ensureHiddenShape() {
+        if (!state.hidden || typeof state.hidden !== "object") state.hidden = { tracks: [], albums: [] };
+        if (!Array.isArray(state.hidden.tracks)) state.hidden.tracks = [];
+        if (!Array.isArray(state.hidden.albums)) state.hidden.albums = [];
+      }
+
+      function ensurePlayStatsShape() {
+        if (!state.playStats || typeof state.playStats !== "object") state.playStats = { artists: {}, tracks: {} };
+        if (!state.playStats.artists || typeof state.playStats.artists !== "object") state.playStats.artists = {};
+        if (!state.playStats.tracks || typeof state.playStats.tracks !== "object") state.playStats.tracks = {};
+      }
+
+      function normalizeAlbumKey(alb) {
+        if (!alb) return "";
+        return `${alb.source || "alb"}:${alb.id || normalizeBaseTitle(alb.name)}`;
+      }
+
+      function isTrackHidden(track) {
+        if (!track) return false;
+        ensureHiddenShape();
+        const k = trackKey(track);
+        const base = normalizeBaseTitle(track.title);
+        return state.hidden.tracks.includes(k) || (base && state.hidden.tracks.includes(`title:${base}`));
+      }
+
+      function isAlbumHidden(alb) {
+        if (!alb) return false;
+        ensureHiddenShape();
+        const k = normalizeAlbumKey(alb);
+        const base = normalizeBaseTitle(alb.name);
+        return state.hidden.albums.includes(k) || (base && state.hidden.albums.includes(`albtitle:${base}`));
+      }
+
+      function updateRestoreHiddenLabel() {
+        const btn = $("restoreHiddenBtn");
+        if (!btn) return;
+        ensureHiddenShape();
+        const cnt = state.hidden.tracks.filter((x) => !x.startsWith("title:")).length +
+          state.hidden.albums.filter((x) => !x.startsWith("albtitle:")).length;
+        btn.textContent = `Restore hidden items (${cnt})`;
+      }
+
+      function purgeTrackFromHomeShelves(track) {
+        const k = trackKey(track);
+        const base = normalizeBaseTitle(track.title);
+        const keep = (t) => t && trackKey(t) !== k && (!base || normalizeBaseTitle(t.title) !== base);
+        state.homeQuickPicks = state.homeQuickPicks.filter(keep);
+        state.homeRecommended = state.homeRecommended.filter(keep);
+        state.homeTrendingSongs = state.homeTrendingSongs.filter(keep);
+        state.homeNewReleases = state.homeNewReleases.filter(keep);
+        state.homeGlobalTrending = state.homeGlobalTrending.filter(keep);
+        state.homeShelf3 = state.homeShelf3.filter(keep);
+        state.homePunjabiIndie = state.homePunjabiIndie.filter(keep);
+        state.homeShelf4 = state.homeShelf4.filter(keep);
+      }
+
+      function isShelfStillLoading(el) {
+        return Boolean(el && el.querySelector(".skeleton"));
+      }
+
+      function rerenderAllHomeShelves() {
+        if (!isShelfStillLoading(quickPicksGrid)) renderQuickPicks();
+        renderRecommendedShelf();
+        if (!isShelfStillLoading(trendingSongsRow)) renderCarousel(trendingSongsRow, state.homeTrendingSongs, { showRank: true, shelfType: "catalog" });
+        if (!isShelfStillLoading(newReleasesRow)) renderCarousel(newReleasesRow, state.homeNewReleases, { shelfType: "catalog" });
+        if (!isShelfStillLoading(trendingAlbumsRow)) renderAlbumCarousel(trendingAlbumsRow, state.homeTrendingAlbums);
+        renderListenAgain();
+        if (!isShelfStillLoading(globalTrendingRow)) renderCarousel(globalTrendingRow, state.homeGlobalTrending, { showRank: true, shelfType: "catalog" });
+        if (!isShelfStillLoading(shelf4Row)) renderCarousel(shelf4Row, state.homeShelf4, { shelfType: "catalog" });
+        if (!isShelfStillLoading(shelf3Row)) renderCarousel(shelf3Row, state.homeShelf3, { shelfType: "catalog" });
+        if (!isShelfStillLoading(bollywoodAlbumsRow)) renderAlbumCarousel(bollywoodAlbumsRow, state.homeBollywoodAlbums);
+        if (!isShelfStillLoading(punjabiIndieRow)) renderCarousel(punjabiIndieRow, state.homePunjabiIndie, { shelfType: "catalog" });
+        if (!isShelfStillLoading(globalAlbumsRow)) renderAlbumCarousel(globalAlbumsRow, state.homeGlobalAlbums);
+      }
+
+      function removeFromHistory(track) {
+        if (!track) return;
+        ensurePlayStatsShape();
+        const k = trackKey(track);
+        const prevRecent = [...state.recent];
+        const prevStats = JSON.parse(JSON.stringify(state.playStats));
+
+        state.recent = state.recent.filter((x) => trackKey(x) !== k);
+        saveJson(STORAGE_RECENT, state.recent);
+
+        // Also decay this track & its artists from taste profile so removed songs stop driving Quick picks
+        const removedPlayCount = Math.max(1, Number(state.playStats.tracks[k]?.count) || 1);
+        delete state.playStats.tracks[k];
+        (track.artists || []).slice(0, 2).forEach((rawA) => {
+          const name = extractCleanArtistName(rawA);
+          if (!name) return;
+          const ak = name.toLowerCase();
+          if (state.playStats.artists[ak]) {
+            const nextCnt = (Number(state.playStats.artists[ak].count) || 0) - removedPlayCount;
+            if (nextCnt <= 0) delete state.playStats.artists[ak];
+            else state.playStats.artists[ak].count = nextCnt;
+          }
+        });
+        saveJson(STORAGE_PLAY_STATS, state.playStats);
+
+        renderListenAgain();
+        if (state.view === "library") renderLibrary();
+        showToast(`Removed "${track.title}" from Listen again.`, true, () => {
+          state.recent = prevRecent;
+          state.playStats = prevStats;
+          saveJson(STORAGE_RECENT, state.recent);
+          saveJson(STORAGE_PLAY_STATS, state.playStats);
+          renderListenAgain();
+          if (state.view === "library") renderLibrary();
+          showToast(`Restored "${track.title}" to Listen again.`, true);
+        });
+      }
+
+      function hideTrackFromShelves(track, shelfLabel = "recommendations") {
+        if (!track) return;
+        ensureHiddenShape();
+        const k = trackKey(track);
+        const base = normalizeBaseTitle(track.title);
+        const addedKeys = [];
+        if (!state.hidden.tracks.includes(k)) {
+          state.hidden.tracks.unshift(k);
+          addedKeys.push(k);
+        }
+        if (base && !state.hidden.tracks.includes(`title:${base}`)) {
+          state.hidden.tracks.unshift(`title:${base}`);
+          addedKeys.push(`title:${base}`);
+        }
+        state.hidden.tracks = state.hidden.tracks.slice(0, 400);
+        saveJson(STORAGE_HIDDEN, state.hidden);
+        updateRestoreHiddenLabel();
+
+        const snapGen = state.homeLoadGen;
+        const snap = {
+          qp: [...state.homeQuickPicks],
+          rec: [...state.homeRecommended],
+          ts: [...state.homeTrendingSongs],
+          nr: [...state.homeNewReleases],
+          gt: [...state.homeGlobalTrending],
+          s3: [...state.homeShelf3],
+          pi: [...state.homePunjabiIndie],
+          s4: [...state.homeShelf4]
+        };
+        purgeTrackFromHomeShelves(track);
+        rerenderAllHomeShelves();
+        try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
+
+        showToast(`Hidden "${track.title}" from ${shelfLabel}.`, true, () => {
+          ensureHiddenShape();
+          state.hidden.tracks = state.hidden.tracks.filter((x) => !addedKeys.includes(x));
+          saveJson(STORAGE_HIDDEN, state.hidden);
+          updateRestoreHiddenLabel();
+          if (state.homeLoadGen === snapGen) {
+            state.homeQuickPicks = snap.qp;
+            state.homeRecommended = snap.rec;
+            state.homeTrendingSongs = snap.ts;
+            state.homeNewReleases = snap.nr;
+            state.homeGlobalTrending = snap.gt;
+            state.homeShelf3 = snap.s3;
+            state.homePunjabiIndie = snap.pi;
+            state.homeShelf4 = snap.s4;
+            rerenderAllHomeShelves();
+          } else if (state.view === "home") {
+            loadHomeMood(state.activeMood);
+          }
+          showToast(`Restored "${track.title}".`, true);
+        });
+      }
+
+      function hideAlbumFromShelves(album) {
+        if (!album) return;
+        ensureHiddenShape();
+        const k = normalizeAlbumKey(album);
+        const base = normalizeBaseTitle(album.name);
+        const addedKeys = [];
+        if (!state.hidden.albums.includes(k)) {
+          state.hidden.albums.unshift(k);
+          addedKeys.push(k);
+        }
+        if (base && !state.hidden.albums.includes(`albtitle:${base}`)) {
+          state.hidden.albums.unshift(`albtitle:${base}`);
+          addedKeys.push(`albtitle:${base}`);
+        }
+        state.hidden.albums = state.hidden.albums.slice(0, 200);
+        saveJson(STORAGE_HIDDEN, state.hidden);
+        updateRestoreHiddenLabel();
+
+        const snapGen = state.homeLoadGen;
+        const snap = {
+          ta: [...state.homeTrendingAlbums],
+          ba: [...state.homeBollywoodAlbums],
+          ga: [...state.homeGlobalAlbums]
+        };
+        const keepAlb = (a) => a && normalizeAlbumKey(a) !== k && (!base || normalizeBaseTitle(a.name) !== base);
+        state.homeTrendingAlbums = state.homeTrendingAlbums.filter(keepAlb);
+        state.homeBollywoodAlbums = state.homeBollywoodAlbums.filter(keepAlb);
+        state.homeGlobalAlbums = state.homeGlobalAlbums.filter(keepAlb);
+        if (!isShelfStillLoading(trendingAlbumsRow)) renderAlbumCarousel(trendingAlbumsRow, state.homeTrendingAlbums);
+        if (!isShelfStillLoading(bollywoodAlbumsRow)) renderAlbumCarousel(bollywoodAlbumsRow, state.homeBollywoodAlbums);
+        if (!isShelfStillLoading(globalAlbumsRow)) renderAlbumCarousel(globalAlbumsRow, state.homeGlobalAlbums);
+        try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
+
+        showToast(`Hidden album "${album.name}".`, true, () => {
+          ensureHiddenShape();
+          state.hidden.albums = state.hidden.albums.filter((x) => !addedKeys.includes(x));
+          saveJson(STORAGE_HIDDEN, state.hidden);
+          updateRestoreHiddenLabel();
+          if (state.homeLoadGen === snapGen) {
+            state.homeTrendingAlbums = snap.ta;
+            state.homeBollywoodAlbums = snap.ba;
+            state.homeGlobalAlbums = snap.ga;
+            if (!isShelfStillLoading(trendingAlbumsRow)) renderAlbumCarousel(trendingAlbumsRow, state.homeTrendingAlbums);
+            if (!isShelfStillLoading(bollywoodAlbumsRow)) renderAlbumCarousel(bollywoodAlbumsRow, state.homeBollywoodAlbums);
+            if (!isShelfStillLoading(globalAlbumsRow)) renderAlbumCarousel(globalAlbumsRow, state.homeGlobalAlbums);
+          } else if (state.view === "home") {
+            loadHomeMood(state.activeMood);
+          }
+          showToast(`Restored album "${album.name}".`, true);
+        });
+      }
+
+      function removeTrackFromPlaylist(plId, track) {
+        const pl = state.playlists.find((p) => String(p.id) === String(plId));
+        if (!pl || !track) return;
+        const k = trackKey(track);
+        const prevTracks = [...(pl.tracks || [])];
+        pl.tracks = prevTracks.filter((x) => trackKey(x) !== k);
+        saveJson(STORAGE_PLAYLISTS, state.playlists);
+        renderSidebarPlaylists();
+        if (state.view === "library") renderLibrary();
+        showToast(`Removed "${track.title}" from ${pl.name}.`, true, () => {
+          pl.tracks = prevTracks;
+          saveJson(STORAGE_PLAYLISTS, state.playlists);
+          renderSidebarPlaylists();
+          if (state.view === "library") renderLibrary();
+          showToast(`Restored "${track.title}" to ${pl.name}.`, true);
+        });
+      }
+
+      function removeTrackFromQueue(idx) {
+        if (idx < 0 || idx >= state.queue.length) return;
+        const removed = state.queue[idx];
+        const wasActive = isPlaybackCurrentlyActive() || isLoadingTrack;
+        state.queue.splice(idx, 1);
+        state.nextShuffleIndex = -1;
+        if (!state.queue.length) {
+          state.playToken++;
+          state.currentIndex = -1;
+          isLoadingTrack = false;
+          isAttemptingDirectAudio = false;
+          pendingResumeSec = 0;
+          pendingResumeTrackKey = "";
+          pendingResumeAutoPlay = false;
+          stopAllPlayback(true);
+          try { audio.removeAttribute("src"); audio.load(); audio._trackKey = ""; } catch {}
+          clearStandbyDeck();
+          clearStageEmbed(true);
+          updateProgressUI(0, 0);
+          renderPlayerUI();
+          setPlayIcon(false);
+          try { localStorage.removeItem(STORAGE_RESUME); } catch {}
+        } else if (idx < state.currentIndex) {
+          state.currentIndex -= 1;
+          saveResumeState(true);
+        } else if (idx === state.currentIndex) {
+          const nextPlayIdx = Math.min(idx, state.queue.length - 1);
+          if (wasActive) {
+            playAtIndex(nextPlayIdx, "next");
+          } else {
+            state.playToken++;
+            state.currentIndex = nextPlayIdx;
+            stopAllPlayback(true);
+            try { audio.removeAttribute("src"); audio.load(); audio._trackKey = ""; } catch {}
+            clearStandbyDeck();
+            clearStageEmbed(true);
+            const nextT = currentTrack();
+            pendingResumeSec = 0;
+            pendingResumeTrackKey = nextT ? trackKey(nextT) : "";
+            updateProgressUI(0, (nextT && nextT.duration) || 0);
+            renderPlayerUI();
+            updateNowPlayingTheme(nextT);
+            syncActiveTrackHighlight();
+            setPlayIcon(false);
+            saveResumeState(true, 0, false);
+          }
+        } else {
+          saveResumeState(true);
+        }
+        renderDrawerBody();
+        showToast(`Removed "${removed.title}" from Up Next.`, true);
       }
 
       function sanitizeTrackForStorage(track) {
@@ -2974,12 +3417,13 @@
         };
         if (!copy.artists.length) copy.artists = ["Unknown Artist"];
         delete copy.resolvedDirectUrl;
+        delete copy.resolvedDirectUrlTs;
         delete copy.resolvedFromSaavn;
-        if (copy.source === "ytmusic") {
+        if (copy.source === "ytmusic" || copy.source === "chart") {
           copy.streamUrl = null;
           delete copy.downloadUrl;
           // Auto-heal any ytmusic track whose artwork was previously overwritten by a mismatched JioSaavn cover
-          if (copy.id && /saavncdn\.com/i.test(String(copy.artwork || ""))) {
+          if (copy.source === "ytmusic" && copy.id && /saavncdn\.com/i.test(String(copy.artwork || ""))) {
             copy.artwork = `https://i.ytimg.com/vi/${copy.id}/maxresdefault.jpg`;
           }
         }
@@ -3296,7 +3740,7 @@
                 }
                 if (!emptyFallback) emptyFallback = json;
                 // If 2 healthy mirrors both return a well-formed empty list, the item genuinely isn't on JioSaavn — stop immediately!
-                const looksWellFormed = Boolean(json.data && (Array.isArray(json.data.results) || Array.isArray(json.data.songs)));
+                const looksWellFormed = Boolean(json.data && (Array.isArray(json.data) || Array.isArray(json.data.results) || Array.isArray(json.data.songs)));
                 if (looksWellFormed && ++validEmptyCount >= 2) {
                   break;
                 }
@@ -3385,10 +3829,15 @@
 
       async function fetchSaavnAlbumTracks(album) {
         if (!album || !album.id) return [];
+        if (album.source === "deezer-album") {
+          const dzTracks = await fetchDeezerAlbumTracks(album);
+          if (dzTracks.length) return dzTracks;
+        }
         const cacheKey = `${album.source || "saavn-album"}::${album.id}::${state.streamQuality}`;
         if (albumTracksCache.has(cacheKey)) return albumTracksCache.get(cacheKey);
 
-        if (album.source !== "yt-album") {
+        const isNonSaavnAlbum = album.source === "yt-album" || album.source === "deezer-album";
+        if (!isNonSaavnAlbum) {
           const json = await saavnGetJson(`/api/albums?id=${encodeURIComponent(album.id)}`, 6500, hasSaavnAlbumSongs, true);
           const rawSongs = (json && json.data && Array.isArray(json.data.songs)) ? json.data.songs : [];
           const mapped = rawSongs.map(mapSaavnSong).filter(Boolean);
@@ -3399,17 +3848,329 @@
           }
         }
 
-        // Resilient fallback: search JioSaavn first, then YouTube Music so every album card is always playable
+        // Resilient fallback: search JioSaavn for Indian albums, YouTube Music for Global/YouTube albums
         const artistHint = album.artist && !/^(Various Artists|YouTube Music|Album)$/i.test(album.artist)
           ? album.artist.split(",")[0].trim()
           : "";
         const fallbackQuery = `${album.name} ${artistHint}`.trim();
-        let fallbackTracks = album.source === "yt-album" ? [] : deduplicateTracks(await searchSaavn(fallbackQuery, 14, true));
+        let fallbackTracks = isNonSaavnAlbum ? [] : deduplicateTracks(await searchSaavn(fallbackQuery, 14, true));
         if (!fallbackTracks.length) {
           fallbackTracks = deduplicateTracks(await searchYouTubeMusic(`${fallbackQuery} song`, 12, true));
         }
         if (fallbackTracks.length) albumTracksCache.set(cacheKey, fallbackTracks);
         return fallbackTracks;
+      }
+
+      // ---------- Live Global/English Chart Engine (Official Free Deezer JSONP — Zero CORS, Zero API Key) ----------
+      let deezerCbSeq = 0;
+      const deezerRespCache = new Map();
+      const deezerInflight = new Map();
+
+      function deezerJsonp(path, timeoutMs = 5500) {
+        const hit = deezerRespCache.get(path);
+        if (hit && Date.now() - hit.ts < 10 * 60 * 1000) {
+          return Promise.resolve(hit.data);
+        }
+        if (deezerInflight.has(path)) {
+          return deezerInflight.get(path);
+        }
+        const p = new Promise((resolve, reject) => {
+          const cbName = `__mxDzCb_${++deezerCbSeq}_${Date.now()}`;
+          const sep = path.includes("?") ? "&" : "?";
+          const script = document.createElement("script");
+          let done = false;
+          const cleanup = () => {
+            if (script.parentNode) script.parentNode.removeChild(script);
+            try { delete window[cbName]; } catch { window[cbName] = undefined; }
+          };
+          const timer = setTimeout(() => {
+            if (done) return;
+            done = true;
+            cleanup();
+            reject(new Error("Deezer JSONP timeout"));
+          }, timeoutMs);
+          window[cbName] = (data) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            cleanup();
+            if (!data || data.error) {
+              reject(new Error("Deezer API error"));
+            } else {
+              if (deezerRespCache.size >= 40) deezerRespCache.delete(deezerRespCache.keys().next().value);
+              deezerRespCache.set(path, { data, ts: Date.now() });
+              resolve(data);
+            }
+          };
+          script.onerror = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            cleanup();
+            reject(new Error("Deezer JSONP network error"));
+          };
+          script.async = true;
+          script.src = `https://api.deezer.com${path}${sep}output=jsonp&callback=${encodeURIComponent(cbName)}`;
+          document.head.appendChild(script);
+        }).finally(() => {
+          deezerInflight.delete(path);
+        });
+        deezerInflight.set(path, p);
+        return p;
+      }
+
+      function mapDeezerTrack(it, albumFallback = null) {
+        if (!it || !it.id || !it.title) return null;
+        const artistName = (it.artist && it.artist.name) || (albumFallback && albumFallback.artist) || "Unknown Artist";
+        const art = (it.album && (it.album.cover_xl || it.album.cover_big || it.album.cover_medium)) ||
+          (albumFallback && albumFallback.artwork) || null;
+        return {
+          id: `dz_${it.id}`,
+          source: "chart",
+          title: decodeHtml(String(it.title || "")),
+          artists: [decodeHtml(String(artistName))],
+          album: decodeHtml(String((it.album && it.album.title) || (albumFallback && albumFallback.name) || "")),
+          duration: Number(it.duration) || 0,
+          artwork: art,
+          streamUrl: null
+        };
+      }
+
+      function mapDeezerAlbum(a) {
+        if (!a || !a.id || !a.title) return null;
+        const releaseDate = String(a.release_date || "");
+        const year = releaseDate.length >= 4 ? releaseDate.slice(0, 4) : "";
+        return {
+          id: String(a.id),
+          source: "deezer-album",
+          name: decodeHtml(String(a.title)),
+          artist: decodeHtml(String((a.artist && a.artist.name) || "Various Artists")),
+          year,
+          language: "english",
+          artwork: a.cover_xl || a.cover_big || a.cover_medium || null
+        };
+      }
+
+      async function fetchDeezerChartTracks(genreId = 0, limit = 24) {
+        try {
+          const data = await deezerJsonp(`/chart/${genreId}/tracks?limit=${limit}`, 5500);
+          const list = (data && Array.isArray(data.data)) ? data.data : [];
+          return list.map((it) => mapDeezerTrack(it)).filter((t) => t && !isFakeOrKaraokeMatch(t, state.activeMood === "Focus" ? "instrumental" : ""));
+        } catch {
+          return [];
+        }
+      }
+
+      async function fetchDeezerChartAlbums(genreId = 0, limit = 16) {
+        try {
+          const data = await deezerJsonp(`/chart/${genreId}/albums?limit=${limit}`, 5500);
+          const list = (data && Array.isArray(data.data)) ? data.data : [];
+          return list.map(mapDeezerAlbum).filter(Boolean);
+        } catch {
+          return [];
+        }
+      }
+
+      async function fetchDeezerNewReleases(genreId = 0, limit = 16) {
+        try {
+          const data = await deezerJsonp(`/editorial/${genreId}/releases?limit=${limit}`, 5500);
+          const list = (data && Array.isArray(data.data)) ? data.data : [];
+          return list.map(mapDeezerAlbum).filter(Boolean);
+        } catch {
+          return [];
+        }
+      }
+
+      async function fetchDeezerAlbumTracks(album) {
+        if (!album || !album.id) return [];
+        const cacheKey = `deezer-album::${album.id}`;
+        if (albumTracksCache.has(cacheKey)) return albumTracksCache.get(cacheKey);
+        try {
+          const data = await deezerJsonp(`/album/${encodeURIComponent(album.id)}/tracks?limit=40`, 5500);
+          const list = (data && Array.isArray(data.data)) ? data.data : [];
+          const mapped = list.map((it) => mapDeezerTrack(it, album)).filter(Boolean);
+          if (mapped.length) {
+            if (albumTracksCache.size >= 50) albumTracksCache.delete(albumTracksCache.keys().next().value);
+            albumTracksCache.set(cacheKey, mapped);
+            return mapped;
+          }
+        } catch {}
+        return [];
+      }
+
+      // Resolve a live Deezer chart track to its exact official YouTube Music videoId (never karaoke/covers!)
+      const chartResolveCache = new Map();
+      const chartResolveInflight = new Map();
+
+      async function resolveChartTrackToYt(track) {
+        if (!track) return null;
+        if (track.resolvedYtId) return track.resolvedYtId;
+        const cacheKey = trackKey(track);
+        if (chartResolveCache.has(cacheKey)) {
+          track.resolvedYtId = chartResolveCache.get(cacheKey);
+          return track.resolvedYtId;
+        }
+        if (chartResolveInflight.has(cacheKey)) {
+          return chartResolveInflight.get(cacheKey);
+        }
+        const promise = (async () => {
+          const cleanTitle = stripTrackNoise(track.title) || track.title;
+          const primaryArtist = ((track.artists && track.artists[0]) || "").replace(/ - Topic$/i, "").trim();
+          const q = `${cleanTitle} ${primaryArtist}`.trim();
+          const ytRes = await searchYouTubeMusic(q, 6, true);
+          if (!ytRes.length) return null;
+
+          const wantTokens = tokenizeStrict(cleanTitle);
+          const artistTokens = tokenizeStrict(primaryArtist).filter((w) => w.length >= 2);
+          let best = null;
+          let bestScore = -999;
+          for (const cand of ytRes) {
+            if (!cand || !cand.id) continue;
+            if (cand.duration > 720 && (!track.duration || track.duration <= 600)) continue;
+            if (isFakeOrKaraokeMatch(cand, cleanTitle)) continue;
+            if (hasVersionMismatch(track.title, cand.title)) continue;
+            let sc = 0;
+            const cTitleToks = new Set(tokenizeStrict(stripTrackNoise(cand.title)));
+            const cArtistToks = new Set(tokenizeStrict((cand.artists || []).join(" ") + " " + cand.title));
+            let tHits = 0;
+            for (const w of wantTokens) if (cTitleToks.has(w)) tHits++;
+            if (wantTokens.length) sc += Math.round((tHits / wantTokens.length) * 100);
+            let aHits = 0;
+            for (const w of artistTokens) if (cArtistToks.has(w)) aHits++;
+            if (artistTokens.length) sc += aHits > 0 ? 50 + aHits * 15 : -30;
+            if (track.duration > 30 && cand.duration > 30) {
+              const diff = Math.abs(track.duration - cand.duration);
+              if (diff <= 25) sc += Math.max(0, 25 - diff);
+              else if (diff > 60) sc -= 40;
+            }
+            if (sc > bestScore) {
+              bestScore = sc;
+              best = cand;
+            }
+          }
+          const picked = best || ytRes[0];
+          if (picked && picked.id) {
+            if (chartResolveCache.size >= 200) chartResolveCache.delete(chartResolveCache.keys().next().value);
+            chartResolveCache.set(cacheKey, picked.id);
+            track.resolvedYtId = picked.id;
+            return picked.id;
+          }
+          return null;
+        })().finally(() => {
+          chartResolveInflight.delete(cacheKey);
+        });
+        chartResolveInflight.set(cacheKey, promise);
+        return promise;
+      }
+
+      // ---------- Live JioSaavn Official Editorial Playlists & Song Suggestions (Updates Weekly Automatically!) ----------
+      function hasSaavnPlaylistSongs(json) {
+        const list = json && json.data && json.data.songs;
+        return Array.isArray(list) && list.length > 0;
+      }
+
+      async function fetchSaavnLivePlaylistSongs(playlistQueries, limit = 24, isCancelled = null) {
+        for (const q of playlistQueries) {
+          if (isCancelled && isCancelled()) return [];
+          const searchJson = await saavnGetJson(
+            `/api/search/playlists?query=${encodeURIComponent(q)}&limit=4`,
+            5000,
+            hasSaavnResults,
+            false
+          );
+          if (isCancelled && isCancelled()) return [];
+          const rawPlaylists = (searchJson && searchJson.data && searchJson.data.results) || (searchJson && searchJson.results) || [];
+          if (!Array.isArray(rawPlaylists) || !rawPlaylists.length) continue;
+
+          const fullPls = rawPlaylists.filter((p) => { const c = Number(p && p.songCount) || 0; return c === 0 || c >= 10; });
+          const smallPls = rawPlaylists.filter((p) => { const c = Number(p && p.songCount) || 0; return c > 0 && c < 10; });
+          const sortedPls = [...fullPls, ...smallPls];
+          for (const pl of sortedPls.slice(0, 2)) {
+            if (!pl || !pl.id) continue;
+            if (isCancelled && isCancelled()) return [];
+            const plJson = await saavnGetJson(
+              `/api/playlists?id=${encodeURIComponent(pl.id)}&limit=${limit}`,
+              5500,
+              hasSaavnPlaylistSongs,
+              false
+            );
+            const rawSongs = (plJson && plJson.data && Array.isArray(plJson.data.songs)) ? plJson.data.songs : [];
+            const mapped = rawSongs
+              .map(mapSaavnSong)
+              .filter((t) => t && !isFakeOrKaraokeMatch(t, state.activeMood === "Focus" ? "instrumental" : "") && !isTrackHidden(t));
+            if (mapped.length >= 6) {
+              return deduplicateTracks(mapped).slice(0, limit);
+            }
+          }
+        }
+        return [];
+      }
+
+      async function fetchSaavnSongSuggestions(songId, limit = 14) {
+        if (!songId) return [];
+        const json = await saavnGetJson(
+          `/api/songs/${encodeURIComponent(songId)}/suggestions?limit=${limit}`,
+          5200,
+          (j) => Boolean(j && Array.isArray(j.data) && j.data.length > 0),
+          false
+        );
+        const rawList = (json && Array.isArray(json.data)) ? json.data : [];
+        if (!rawList.length) return [];
+        return deduplicateTracks(
+          rawList.map(mapSaavnSong).filter((t) => t && !isFakeOrKaraokeMatch(t, state.activeMood === "Focus" ? "instrumental" : "") && !isTrackHidden(t))
+        ).slice(0, limit);
+      }
+
+      async function extractLiveIndiaAlbumsFromPlaylists(playlistQueries, limit = 16, isCancelled = null) {
+        const albumMap = new Map();
+        for (const q of playlistQueries) {
+          if (isCancelled && isCancelled()) return [];
+          const searchJson = await saavnGetJson(
+            `/api/search/playlists?query=${encodeURIComponent(q)}&limit=3`,
+            5000,
+            hasSaavnResults,
+            false
+          );
+          const rawPlaylists = (searchJson && searchJson.data && searchJson.data.results) || [];
+          const fullPls = rawPlaylists.filter((p) => { const c = Number(p && p.songCount) || 0; return c === 0 || c >= 10; });
+          const smallPls = rawPlaylists.filter((p) => { const c = Number(p && p.songCount) || 0; return c > 0 && c < 10; });
+          const sortedPls = [...fullPls, ...smallPls];
+          for (const pl of sortedPls.slice(0, 2)) {
+            if (!pl || !pl.id) continue;
+            if (isCancelled && isCancelled()) return [];
+            const plJson = await saavnGetJson(
+              `/api/playlists?id=${encodeURIComponent(pl.id)}&limit=30`,
+              5500,
+              hasSaavnPlaylistSongs,
+              false
+            );
+            const rawSongs = (plJson && plJson.data && Array.isArray(plJson.data.songs)) ? plJson.data.songs : [];
+            for (const s of rawSongs) {
+              const albObj = s && s.album;
+              if (!albObj || !albObj.id || !albObj.name) continue;
+              const id = String(albObj.id);
+              if (albumMap.has(id)) continue;
+              const primary = (s.artists && Array.isArray(s.artists.primary)) ? s.artists.primary : [];
+              const artists = primary.map((x) => decodeHtml(x && x.name)).filter(Boolean);
+              const candidate = {
+                id,
+                source: "saavn-album",
+                name: decodeHtml(albObj.name),
+                artist: artists.length ? artists.join(", ") : decodeHtml(s.primaryArtists || "Various Artists"),
+                year: String(s.year || ""),
+                language: String(s.language || ""),
+                artwork: pickMedia(s.image, "500x500")
+              };
+              if (!isAlbumHidden(candidate)) {
+                albumMap.set(id, candidate);
+                if (albumMap.size >= limit) break;
+              }
+            }
+            if (albumMap.size >= limit) break;
+          }
+          if (albumMap.size >= limit) break;
+        }
+        return deduplicateAlbums(Array.from(albumMap.values())).slice(0, limit);
       }
 
       async function getPipedCandidates() {
@@ -3664,12 +4425,45 @@
       function prefetchTrackAudio(track) {
         if (!track) return;
         // Pre-warm HD cover artwork in browser cache so track switch has zero image pop-in
-        const hdArt = upgradeArtworkUrl(track.artwork, track.source === "ytmusic" ? track.id : "");
+        const hdArt = upgradeArtworkUrl(track.artwork, track.source === "ytmusic" ? track.id : (track.resolvedYtId || ""));
         if (hdArt) {
           track.artwork = hdArt;
           const img = new Image();
           img.referrerPolicy = "no-referrer";
           img.src = hdArt;
+        }
+        if (track.source === "chart" && !track.resolvedDirectUrl) {
+          const ck = trackKey(track);
+          if (prefetchedYtIds.has(ck)) return;
+          prefetchedYtIds.add(ck);
+          resolveChartTrackToYt(track).then((vid) => {
+            if (!vid) { prefetchedYtIds.delete(ck); return; }
+            if (window.MusicXAndroid && CUSTOM_AUDIO_API) {
+              const localUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(vid)}?fmt=opus`;
+              fetch(localUrl, { method: "HEAD", mode: "cors" })
+                .then((r) => {
+                  if (r && r.ok) {
+                    track.resolvedDirectUrl = localUrl;
+                    track.downloadUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(vid)}?fmt=m4a`;
+                    track.resolvedFromSaavn = false;
+                  } else {
+                    prefetchedYtIds.delete(ck);
+                  }
+                })
+                .catch(() => { prefetchedYtIds.delete(ck); });
+            } else {
+              resolveYouTubeDirectAudio(vid).then((url) => {
+                if (url) {
+                  track.resolvedDirectUrl = url;
+                  track.resolvedDirectUrlTs = Date.now();
+                  track.resolvedFromSaavn = false;
+                } else {
+                  prefetchedYtIds.delete(ck);
+                }
+              }).catch(() => { prefetchedYtIds.delete(ck); });
+            }
+          }).catch(() => { prefetchedYtIds.delete(ck); });
+          return;
         }
         if (track.source !== "ytmusic" || track.isPlaylist || track.resolvedDirectUrl) return;
 
@@ -3776,7 +4570,7 @@
         if (token !== state.playToken) return;
 
         // Pre-warm artwork immediately
-        const hdArt = upgradeArtworkUrl(nextTrack.artwork, nextTrack.source === "ytmusic" ? nextTrack.id : "");
+        const hdArt = upgradeArtworkUrl(nextTrack.artwork, nextTrack.source === "ytmusic" ? nextTrack.id : (nextTrack.resolvedYtId || ""));
         if (hdArt) {
           nextTrack.artwork = hdArt;
           const img = new Image();
@@ -3784,6 +4578,25 @@
           img.src = hdArt;
         }
 
+        if (nextTrack.source === "chart") {
+          try {
+            const vid = await resolveChartTrackToYt(nextTrack);
+            if (!vid || token !== state.playToken) return;
+            if (window.MusicXAndroid && CUSTOM_AUDIO_API) {
+              const localUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(vid)}?fmt=opus`;
+              nextTrack.downloadUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(vid)}?fmt=m4a`;
+              loadUrlIntoStandby(nextTrack, localUrl, token);
+            } else {
+              const ytUrl = await resolveYouTubeDirectAudio(vid);
+              if (token !== state.playToken || !ytUrl) return;
+              nextTrack.resolvedDirectUrl = ytUrl;
+              nextTrack.resolvedDirectUrlTs = Date.now();
+              nextTrack.resolvedFromSaavn = false;
+              loadUrlIntoStandby(nextTrack, ytUrl, token);
+            }
+          } catch {}
+          return;
+        }
         if (nextTrack.source !== "ytmusic") {
           if (nextTrack.streamUrl) loadUrlIntoStandby(nextTrack, nextTrack.streamUrl, token);
           return;
@@ -3992,7 +4805,7 @@
           d.style.height = "62px";
           quickPicksGrid.appendChild(d);
         }
-        [trendingSongsRow, trendingAlbumsRow, shelf3Row, bollywoodAlbumsRow, punjabiIndieRow, shelf4Row, globalAlbumsRow].forEach((el) => {
+        [trendingSongsRow, newReleasesRow, trendingAlbumsRow, globalTrendingRow, shelf3Row, bollywoodAlbumsRow, punjabiIndieRow, shelf4Row, globalAlbumsRow].forEach((el) => {
           if (!el) return;
           el.classList.remove("is-empty");
           el.innerHTML = "";
@@ -4014,12 +4827,13 @@
           .trim();
       }
 
-      function deduplicateTracks(tracks) {
+      function deduplicateTracks(tracks, filterHidden = true) {
         const seenKeys = new Set();
         const seenTitles = new Set();
         const out = [];
         for (const t of tracks) {
           if (!t) continue;
+          if (filterHidden && isTrackHidden(t)) continue;
           // Filter out 20-60 minute YouTube compilation jukeboxes from Home shelves
           if (t.source === "ytmusic" && t.duration > 720) continue;
           const k = trackKey(t);
@@ -4033,12 +4847,13 @@
         return out;
       }
 
-      function deduplicateAlbums(albums) {
+      function deduplicateAlbums(albums, filterHidden = true) {
         const seenIds = new Set();
         const seenNames = new Set();
         const out = [];
         for (const a of albums) {
           if (!a || !a.id) continue;
+          if (filterHidden && isAlbumHidden(a)) continue;
           const base = normalizeBaseTitle(a.name);
           if (seenIds.has(a.id)) continue;
           if (base && seenNames.has(base)) continue;
@@ -4049,16 +4864,169 @@
         return out;
       }
 
-      async function fetchShelfTracks(query, limit, preferDirectSaavn = false) {
+      function rotateAndShuffleLite(list) {
+        const arr = [...list];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function extractCleanArtistName(raw) {
+        const clean = String(raw || "")
+          .replace(/ - Topic$/i, "")
+          .replace(/\s*\(.*?\)\s*/g, " ")
+          .trim();
+        if (!clean || clean.length < 2) return "";
+        if (/^(Unknown Artist|Various Artists|YouTube Music|YouTube|Spotify|Live Radio|Internet Radio)$/i.test(clean)) return "";
+        if (LABEL_CHANNEL_RE.test(clean)) return "";
+        return clean;
+      }
+
+      function getTopUserArtists(limit = 6) {
+        ensurePlayStatsShape();
+        const scores = new Map();
+        const now = Date.now();
+        const addScore = (artistRaw, pts) => {
+          const name = extractCleanArtistName(artistRaw);
+          if (!name) return;
+          const key = name.toLowerCase();
+          const cur = scores.get(key) || { name, score: 0 };
+          cur.score += pts;
+          scores.set(key, cur);
+        };
+
+        // 1. Play frequency + recency decay from playStats
+        for (const entry of Object.values(state.playStats.artists)) {
+          if (!entry || !entry.name) continue;
+          const daysAgo = Math.max(0, (now - (entry.lastAt || now)) / 86400000);
+          const recencyMult = Math.max(0.35, 1.5 - daysAgo * 0.08);
+          addScore(entry.name, (Number(entry.count) || 1) * 3.0 * recencyMult);
+        }
+        // 2. Liked music carries strong taste signal
+        state.likes.slice(0, 30).forEach((t, i) => {
+          const w = Math.max(2, 6 - i * 0.15);
+          (t.artists || []).slice(0, 2).forEach((a) => addScore(a, w));
+        });
+        // 3. Recently played songs
+        state.recent.slice(0, 20).forEach((t, i) => {
+          const w = Math.max(1.2, 4.5 - i * 0.18);
+          (t.artists || []).slice(0, 2).forEach((a) => addScore(a, w));
+        });
+        // 4. Custom playlists
+        state.playlists.slice(0, 6).forEach((pl) => {
+          (pl.tracks || []).slice(0, 15).forEach((t) => {
+            (t.artists || []).slice(0, 1).forEach((a) => addScore(a, 1.8));
+          });
+        });
+
+        return Array.from(scores.values())
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit)
+          .map((x) => x.name);
+      }
+
+      async function fetchPersonalizedQuickPicks(preset, isCancelled = null, forceShuffle = false) {
+        const isAllMood = state.activeMood === "default";
+        const topArtists = isAllMood ? getTopUserArtists(5) : [];
+        const hasTaste = topArtists.length > 0;
+
+        if ($("qpKicker")) {
+          $("qpKicker").textContent = hasTaste
+            ? `FOR YOU · BASED ON ${topArtists.slice(0, 3).join(", ").toUpperCase()}`
+            : "START RADIO FROM A SONG";
+        }
+
+        // Mix user's top artists (up to 4) + fresh preset discovery seeds (2-3)
+        const baseSeeds = forceShuffle ? rotateAndShuffleLite(preset.qpQueries) : preset.qpQueries;
+        const seeds = [];
+        const seenSeed = new Set();
+        const pushSeed = (s) => {
+          const k = String(s || "").toLowerCase().trim();
+          if (k && !seenSeed.has(k)) { seenSeed.add(k); seeds.push(s); }
+        };
+        if (hasTaste) {
+          (forceShuffle ? rotateAndShuffleLite(topArtists) : topArtists).slice(0, 4).forEach(pushSeed);
+          baseSeeds.slice(0, 3).forEach(pushSeed);
+        } else {
+          baseSeeds.slice(0, 6).forEach(pushSeed);
+        }
+
+        // Also pull real collaborative-filtering song suggestions from a recent/liked JioSaavn track!
+        const saavnSeedTrack = [...state.recent, ...state.likes].find((t) => t && t.source === "saavn" && t.id);
+        const [shelfSongs, suggestedSongs] = await Promise.all([
+          fetchDiverseShelf(seeds, 24, false, isCancelled),
+          (isAllMood && saavnSeedTrack)
+            ? fetchSaavnSongSuggestions(saavnSeedTrack.id, 10)
+            : Promise.resolve([])
+        ]);
+        if (isCancelled && isCancelled()) return [];
+
+        // Interleave suggestions + personalized artist picks, keeping hidden tracks excluded
+        const combined = [];
+        const maxLen = Math.max(shelfSongs.length, suggestedSongs.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (i < shelfSongs.length) combined.push(shelfSongs[i]);
+          if (i < suggestedSongs.length) combined.push(suggestedSongs[i]);
+        }
+        const deduped = deduplicateTracks(combined, true);
+        return (forceShuffle ? rotateAndShuffleLite(deduped) : deduped).slice(0, 24);
+      }
+
+      async function fetchRecommendedShelf(isCancelled = null, forceShuffle = false) {
+        const seedPool = [...state.recent.slice(0, 10), ...state.likes.slice(0, 10)].filter((t) => t && !t.isLive);
+        if (!seedPool.length) return { seedLabel: "", tracks: [] };
+
+        const saavnSeeds = seedPool.filter((t) => t.source === "saavn" && t.id);
+        const chosenSaavnSeed = saavnSeeds.length
+          ? saavnSeeds[forceShuffle ? Math.floor(Math.random() * Math.min(saavnSeeds.length, 6)) : 0]
+          : null;
+        const topArtists = getTopUserArtists(4);
+        const primarySeedTrack = chosenSaavnSeed || seedPool[forceShuffle ? Math.floor(Math.random() * Math.min(seedPool.length, 6)) : 0];
+
+        const recentKeys = new Set(state.recent.slice(0, 16).map(trackKey));
+        const recentTitles = new Set(state.recent.slice(0, 16).map((t) => normalizeBaseTitle(t.title)).filter(Boolean));
+
+        const tasks = [];
+        if (chosenSaavnSeed) {
+          tasks.push(fetchSaavnSongSuggestions(chosenSaavnSeed.id, 16));
+        }
+        const artistQueries = (forceShuffle ? rotateAndShuffleLite(topArtists) : topArtists).slice(0, 3);
+        if (artistQueries.length) {
+          tasks.push(fetchDiverseShelf(artistQueries, 16, false, isCancelled));
+        }
+        const batches = await Promise.all(tasks);
+        if (isCancelled && isCancelled()) return { seedLabel: "", tracks: [] };
+
+        const merged = deduplicateTracks(batches.flat(), true).filter((t) => {
+          const base = normalizeBaseTitle(t.title);
+          return !recentKeys.has(trackKey(t)) && (!base || !recentTitles.has(base));
+        });
+
+        const seedLabel = chosenSaavnSeed
+          ? `Because you listened to ${stripTrackNoise(chosenSaavnSeed.title) || chosenSaavnSeed.title}`
+          : (primarySeedTrack ? `More like ${(primarySeedTrack.artists && primarySeedTrack.artists[0]) || primarySeedTrack.title}` : "Picked for your vibe");
+
+        return {
+          seedLabel,
+          tracks: (forceShuffle ? rotateAndShuffleLite(merged) : merged).slice(0, 18)
+        };
+      }
+
+      async function fetchShelfTracks(query, limit, preferDirectSaavn = false, youtubeOnly = false) {
         let tracks = [];
-        if (preferDirectSaavn || state.preferredSource === "saavn") {
+        if (youtubeOnly) {
+          tracks = await searchYouTubeMusic(query, limit);
+          if (!tracks.length) tracks = await searchSaavn(query, limit);
+        } else if (preferDirectSaavn || state.preferredSource === "saavn") {
           tracks = await searchSaavn(query, limit);
           if (!tracks.length) tracks = await searchYouTubeMusic(query, limit);
         } else {
           tracks = await searchYouTubeMusic(query, limit);
           if (!tracks.length) tracks = await searchSaavn(query, limit);
         }
-        return deduplicateTracks(tracks);
+        return deduplicateTracks(tracks.filter((t) => t && !isFakeOrKaraokeMatch(t, query)), true);
       }
 
       function homeCacheKey(moodKey) {
@@ -4068,14 +5036,22 @@
       function readHomeCache(moodKey) {
         const all = loadJson(STORAGE_HOME_CACHE, {});
         const entry = all && all[homeCacheKey(moodKey)];
-        if (!entry || !entry.ts || Date.now() - entry.ts > 6 * 60 * 60 * 1000) return null;
-        const cleanTracks = (arr) => Array.isArray(arr) ? arr.map(sanitizeTrackForStorage).filter(Boolean) : [];
-        const cleanAlbums = (arr) => Array.isArray(arr) ? arr.filter((a) => a && a.id && a.name) : [];
+        if (!entry || !entry.ts || Date.now() - entry.ts > 4 * 60 * 60 * 1000) return null;
+        const cleanTracks = (arr) => Array.isArray(arr)
+          ? arr.map(sanitizeTrackForStorage).filter((t) => t && !isTrackHidden(t))
+          : [];
+        const cleanAlbums = (arr) => Array.isArray(arr)
+          ? arr.filter((a) => a && a.id && a.name && !isAlbumHidden(a))
+          : [];
         return {
           ts: entry.ts,
           qp: cleanTracks(entry.qp),
+          rec: cleanTracks(entry.rec),
+          recLabel: String(entry.recLabel || ""),
           trending: cleanTracks(entry.trending),
+          nr: cleanTracks(entry.nr),
           ta: cleanAlbums(entry.ta),
+          gt: cleanTracks(entry.gt),
           s3: cleanTracks(entry.s3),
           ba: cleanAlbums(entry.ba),
           pi: cleanTracks(entry.pi),
@@ -4084,7 +5060,7 @@
         };
       }
 
-      function writeHomeCacheShelf(moodKey, field, items, isAlbum = false) {
+      function writeHomeCacheShelf(moodKey, field, items, isAlbum = false, extraMeta = null) {
         if (!Array.isArray(items) || !items.length) return;
         const all = loadJson(STORAGE_HOME_CACHE, {});
         const key = homeCacheKey(moodKey);
@@ -4093,6 +5069,7 @@
         cur[field] = isAlbum
           ? items.slice(0, 16)
           : items.slice(0, 24).map(sanitizeTrackForStorage).filter(Boolean);
+        if (extraMeta && typeof extraMeta === "object") Object.assign(cur, extraMeta);
         all[key] = cur;
         // Keep only the 3 most recent mood caches so localStorage stays lightweight
         const keys = Object.keys(all);
@@ -4105,10 +5082,10 @@
         saveJson(STORAGE_HOME_CACHE, all);
       }
 
-      async function fetchDiverseShelf(queries, totalLimit, preferDirectSaavn = false, isCancelled = null) {
+      async function fetchDiverseShelf(queries, totalLimit, preferDirectSaavn = false, isCancelled = null, youtubeOnly = false) {
         if (!Array.isArray(queries) || !queries.length) return [];
         const perQuery = Math.max(4, Math.ceil((totalLimit * 1.5) / queries.length));
-        const groups = await mapWithLimit(queries, 3, (q) => fetchShelfTracks(q, perQuery, preferDirectSaavn), isCancelled);
+        const groups = await mapWithLimit(queries, 3, (q) => fetchShelfTracks(q, perQuery, preferDirectSaavn, youtubeOnly), isCancelled);
         if (isCancelled && isCancelled()) return [];
         const interleaved = [];
         const maxLen = Math.max(0, ...groups.map((g) => (g ? g.length : 0)));
@@ -4117,7 +5094,7 @@
             if (g && i < g.length) interleaved.push(g[i]);
           }
         }
-        return deduplicateTracks(interleaved).slice(0, totalLimit);
+        return deduplicateTracks(interleaved, true).slice(0, totalLimit);
       }
 
       async function fetchCuratedSongs(queries, totalLimit, isCancelled = null) {
@@ -4131,38 +5108,37 @@
         }, isCancelled);
         if (isCancelled && isCancelled()) return [];
         const picked = [];
-        // First take the #1 clean official studio match for each trending query (passing the query, not t.title!)
         for (let qIdx = 0; qIdx < groups.length; qIdx++) {
           const q = queries[qIdx];
           const g = groups[qIdx] || [];
-          const best = g.find((t) => !isFakeOrKaraokeMatch(t, q) && !hasVersionMismatch(q, t.title))
-            || g.find((t) => !isFakeOrKaraokeMatch(t, q))
-            || g[0];
+          const best = g.find((t) => !isTrackHidden(t) && !isFakeOrKaraokeMatch(t, q) && !hasVersionMismatch(q, t.title))
+            || g.find((t) => !isTrackHidden(t) && !isFakeOrKaraokeMatch(t, q))
+            || g.find((t) => !isTrackHidden(t));
           if (best) picked.push(best);
         }
-        // Then fill any remaining slots by interleaving clean secondary matches
         const maxLen = Math.max(0, ...groups.map((g) => (g ? g.length : 0)));
         for (let i = 1; i < maxLen && picked.length < totalLimit * 2; i++) {
           for (let qIdx = 0; qIdx < groups.length; qIdx++) {
             const q = queries[qIdx];
             const g = groups[qIdx] || [];
-            if (i < g.length && !isFakeOrKaraokeMatch(g[i], q) && !hasVersionMismatch(q, g[i].title)) {
+            if (i < g.length && !isTrackHidden(g[i]) && !isFakeOrKaraokeMatch(g[i], q) && !hasVersionMismatch(q, g[i].title)) {
               picked.push(g[i]);
             }
           }
         }
-        return deduplicateTracks(picked).slice(0, totalLimit);
+        return deduplicateTracks(picked, true).slice(0, totalLimit);
       }
 
-      async function fetchDiverseAlbums(queries, totalLimit, isCancelled = null) {
+      async function fetchDiverseAlbums(queries, totalLimit, isCancelled = null, youtubeOnly = false) {
         if (!Array.isArray(queries) || !queries.length) return [];
         const perQuery = queries.length >= 10 ? 2 : 4;
         const groups = await mapWithLimit(queries, 3, async (q) => {
-          const saavnAlbums = await searchSaavnAlbums(q, perQuery, false);
-          if (saavnAlbums.length) return saavnAlbums;
-          if (isCancelled && isCancelled()) return [];
-          // Automatic YouTube Music album fallback if JioSaavn mirrors are unreachable / rate-limited
-          const ytSongs = await searchYouTubeMusic(`${q} song`, 3, false);
+          if (!youtubeOnly) {
+            const saavnAlbums = await searchSaavnAlbums(q, perQuery, false);
+            if (saavnAlbums.length) return saavnAlbums;
+            if (isCancelled && isCancelled()) return [];
+          }
+          const ytSongs = await searchYouTubeMusic(`${q} official audio`, 3, false);
           const lead = ytSongs[0];
           if (!lead) return [];
           return [{
@@ -4186,29 +5162,49 @@
             if (g && i < g.length) picked.push(g[i]);
           }
         }
-        return deduplicateAlbums(picked).slice(0, totalLimit);
+        return deduplicateAlbums(picked, true).slice(0, totalLimit);
+      }
+
+      function renderRecommendedShelf() {
+        const shelf = $("recommendedShelf");
+        if (!shelf) return;
+        if (!state.homeRecommended.length) {
+          shelf.style.display = "none";
+          return;
+        }
+        shelf.style.display = "block";
+        renderCarousel(recommendedRow, state.homeRecommended, { shelfType: "recommended" });
       }
 
       function loadHomeMood(moodKey) {
         const preset = MOOD_PRESETS[moodKey] || MOOD_PRESETS.default;
+        const isAllMood = moodKey === "default";
+        const curYear = new Date().getFullYear();
         state.activeMood = moodKey;
         const gen = ++state.homeLoadGen;
         const isCancelled = () => gen !== state.homeLoadGen;
         setAmbientColors(preset.g1, preset.g2);
 
-        $("qpTitle").textContent = moodKey === "default" ? "Quick picks" : `${moodKey} picks`;
-        $("trendingSongsTitle").textContent = moodKey === "default" ? "Trending Now in India" : `Trending ${moodKey} Songs`;
-        $("trendingAlbumsTitle").textContent = moodKey === "default" ? "Trending Albums" : `${moodKey} Albums`;
+        $("qpTitle").textContent = isAllMood ? "Quick picks" : `${moodKey} picks`;
+        $("trendingSongsKicker").textContent = isAllMood ? `LIVE TOP CHARTS · INDIA ${curYear}` : `TOP ${moodKey.toUpperCase()} · ${curYear}`;
+        $("trendingSongsTitle").textContent = isAllMood ? "Trending Now in India" : `Trending ${moodKey} Songs`;
+        $("newReleasesKicker").textContent = isAllMood ? `FRESH DROPS · ${curYear} LIVE` : `NEW ${moodKey.toUpperCase()} DROPS`;
+        $("newReleasesTitle").textContent = isAllMood ? "New Releases" : `Fresh ${moodKey} Releases`;
+        $("trendingAlbumsTitle").textContent = isAllMood ? "Trending Albums" : `${moodKey} Albums`;
+        $("globalTrendingTitle").textContent = isAllMood ? "Global Trending Songs" : `Global ${moodKey} Hits`;
         $("shelf3Title").textContent = preset.s3Title;
-        $("bollywoodAlbumsTitle").textContent = moodKey === "default" ? "Top Bollywood Albums" : `Featured ${moodKey} Soundtracks`;
+        $("bollywoodAlbumsTitle").textContent = isAllMood ? "Top Bollywood Albums" : `Featured ${moodKey} Soundtracks`;
         $("punjabiIndieTitle").textContent = preset.punjabiTitle || "Punjabi & Indie Trending";
-        $("shelf4Title").textContent = preset.s4Title;
-        $("globalAlbumsTitle").textContent = moodKey === "default" ? "Global Hit Albums" : `Global ${moodKey} Albums`;
+        $("shelf4Title").textContent = isAllMood ? "English Songs & Pop Hits" : preset.s4Title;
+        $("globalAlbumsTitle").textContent = isAllMood ? "Global Hit Albums" : `Global ${moodKey} Albums`;
 
-        // Reset stale arrays from previous mood before hydrating cache / skeletons so "Play all" never plays old mood
+        // Reset stale arrays from previous mood before hydrating cache / skeletons
         state.homeQuickPicks = [];
+        state.homeRecommended = [];
         state.homeTrendingSongs = [];
+        state.homeNewReleases = [];
         state.homeTrendingAlbums = [];
+        state.homeGlobalTrending = [];
         state.homeShelf3 = [];
         state.homeBollywoodAlbums = [];
         state.homePunjabiIndie = [];
@@ -4219,19 +5215,26 @@
         renderSkeletons();
         if (cached) {
           if (cached.qp.length) { state.homeQuickPicks = cached.qp; renderQuickPicks(); }
-          if (cached.trending.length) { state.homeTrendingSongs = cached.trending; renderCarousel(trendingSongsRow, cached.trending, { showRank: true }); }
+          if (isAllMood && cached.rec.length) {
+            state.homeRecommended = cached.rec;
+            if (cached.recLabel) $("recTitle").textContent = cached.recLabel;
+            renderRecommendedShelf();
+          }
+          if (cached.trending.length) { state.homeTrendingSongs = cached.trending; renderCarousel(trendingSongsRow, cached.trending, { showRank: true, shelfType: "catalog" }); }
+          if (cached.nr.length) { state.homeNewReleases = cached.nr; renderCarousel(newReleasesRow, cached.nr, { shelfType: "catalog" }); }
           if (cached.ta.length) { state.homeTrendingAlbums = cached.ta; renderAlbumCarousel(trendingAlbumsRow, cached.ta); }
-          if (cached.s3.length) { state.homeShelf3 = cached.s3; renderCarousel(shelf3Row, cached.s3); }
+          if (cached.gt.length) { state.homeGlobalTrending = cached.gt; renderCarousel(globalTrendingRow, cached.gt, { showRank: true, shelfType: "catalog" }); }
+          if (cached.s3.length) { state.homeShelf3 = cached.s3; renderCarousel(shelf3Row, cached.s3, { shelfType: "catalog" }); }
           if (cached.ba.length) { state.homeBollywoodAlbums = cached.ba; renderAlbumCarousel(bollywoodAlbumsRow, cached.ba); }
-          if (cached.pi.length) { state.homePunjabiIndie = cached.pi; renderCarousel(punjabiIndieRow, cached.pi); }
-          if (cached.s4.length) { state.homeShelf4 = cached.s4; renderCarousel(shelf4Row, cached.s4); }
+          if (cached.pi.length) { state.homePunjabiIndie = cached.pi; renderCarousel(punjabiIndieRow, cached.pi, { shelfType: "catalog" }); }
+          if (cached.s4.length) { state.homeShelf4 = cached.s4; renderCarousel(shelf4Row, cached.s4, { shelfType: "catalog" }); }
           if (cached.ga.length) { state.homeGlobalAlbums = cached.ga; renderAlbumCarousel(globalAlbumsRow, cached.ga); }
         }
         renderListenAgain();
 
-        // Stagger shelves in 3 clean waves so above-the-fold shelves finish fast without tripping API rate limits
+        // WAVE 1: Personalized Quick Picks + Live India Trending + Live New Releases + Live Global Trending
         const wave1 = [
-          fetchDiverseShelf(preset.qpQueries, 24, false, isCancelled).then((qp) => {
+          fetchPersonalizedQuickPicks(preset, isCancelled, false).then((qp) => {
             if (isCancelled()) return;
             if (qp.length || !cached?.qp?.length) {
               state.homeQuickPicks = qp;
@@ -4245,35 +5248,157 @@
               }, i * 280);
             });
           }),
-          fetchCuratedSongs(preset.trendingQueries, 20, isCancelled).then((ts) => {
+          (async () => {
+            let ts = isAllMood
+              ? await fetchSaavnLivePlaylistSongs([`Trending Today`, `Trending Songs India ${curYear}`, `Top 50 Hindi`], 22, isCancelled)
+              : [];
+            if (isCancelled()) return;
+            if (ts.length < 8) {
+              const fallbackTs = await fetchCuratedSongs(preset.trendingQueries, 20, isCancelled);
+              ts = deduplicateTracks([...ts, ...fallbackTs], true).slice(0, 20);
+            }
             if (isCancelled()) return;
             if (ts.length || !cached?.trending?.length) {
               state.homeTrendingSongs = ts;
-              renderCarousel(trendingSongsRow, ts, { showRank: true });
+              renderCarousel(trendingSongsRow, ts, { showRank: true, shelfType: "catalog" });
               writeHomeCacheShelf(moodKey, "trending", ts, false);
             }
-          }),
-          fetchDiverseAlbums(preset.trendingAlbumQueries, 16, isCancelled).then((ta) => {
+          })(),
+          (async () => {
+            // Live Global Trending via Deezer official world chart (1 fast 200ms JSONP call, zero karaoke!)
+            let gt = isAllMood
+              ? deduplicateTracks(await fetchDeezerChartTracks(0, 25), true)
+              : [];
             if (isCancelled()) return;
-            if (ta.length || !cached?.ta?.length) {
-              state.homeTrendingAlbums = ta;
-              renderAlbumCarousel(trendingAlbumsRow, ta);
-              writeHomeCacheShelf(moodKey, "ta", ta, true);
+            if (gt.length < 8) {
+              gt = await fetchDiverseShelf(preset.s4Queries, 18, false, isCancelled, true);
             }
-          })
+            if (isCancelled()) return;
+            if (gt.length || !cached?.gt?.length) {
+              state.homeGlobalTrending = gt;
+              renderCarousel(globalTrendingRow, gt, { showRank: true, shelfType: "catalog" });
+              writeHomeCacheShelf(moodKey, "gt", gt, false);
+            }
+          })(),
+          (async () => {
+            if (!isAllMood) {
+              if ($("recommendedShelf")) $("recommendedShelf").style.display = "none";
+              return;
+            }
+            const recRes = await fetchRecommendedShelf(isCancelled, false);
+            if (isCancelled()) return;
+            if (recRes.tracks.length) {
+              state.homeRecommended = recRes.tracks;
+              if (recRes.seedLabel) $("recTitle").textContent = recRes.seedLabel;
+              renderRecommendedShelf();
+              writeHomeCacheShelf(moodKey, "rec", recRes.tracks, false, { recLabel: recRes.seedLabel });
+            } else if (!cached?.rec?.length) {
+              renderRecommendedShelf();
+            }
+          })()
         ];
 
+        // WAVE 2: Live New Releases + Live India Trending Albums + Live English Pop Hits + Live Global Hit Albums
         const startWave2 = () => {
           if (isCancelled()) return;
           const wave2 = [
-            fetchDiverseShelf(preset.s3Queries, 20, true, isCancelled).then((s3) => {
+            (async () => {
+              const [indiaNew, dzPopPool] = await Promise.all([
+                fetchSaavnLivePlaylistSongs(
+                  isAllMood
+                    ? [`New Releases Hindi`, `Fresh Hits Hindi`, `Latest Hindi ${curYear}`]
+                    : [`${moodKey} Hindi`, `Latest ${moodKey}`],
+                  18,
+                  isCancelled
+                ),
+                isAllMood ? fetchDeezerChartTracks(132, 24) : Promise.resolve([])
+              ]);
+              if (isCancelled()) return;
+              const dzLeadTracks = dzPopPool.filter((t) => !isTrackHidden(t)).slice(0, 6);
+              let nr = deduplicateTracks([...indiaNew.slice(0, 14), ...dzLeadTracks], true);
+              if (nr.length < 8) {
+                const extra = await fetchCuratedSongs(preset.trendingQueries.slice(0, 10), 16, isCancelled);
+                nr = deduplicateTracks([...nr, ...extra], true);
+              }
+              if (isCancelled()) return;
+              if (nr.length || !cached?.nr?.length) {
+                state.homeNewReleases = nr.slice(0, 20);
+                renderCarousel(newReleasesRow, state.homeNewReleases, { shelfType: "catalog" });
+                writeHomeCacheShelf(moodKey, "nr", state.homeNewReleases, false);
+              }
+            })(),
+            (async () => {
+              let ta = isAllMood
+                ? await extractLiveIndiaAlbumsFromPlaylists([`New Releases Hindi`, `Trending Today`], 14, isCancelled)
+                : [];
+              if (isCancelled()) return;
+              if (ta.length < 10) {
+                const moreTa = await fetchDiverseAlbums(preset.trendingAlbumQueries, 16, isCancelled);
+                ta = deduplicateAlbums([...ta, ...moreTa], true).slice(0, 16);
+              }
+              if (isCancelled()) return;
+              if (ta.length || !cached?.ta?.length) {
+                state.homeTrendingAlbums = ta;
+                renderAlbumCarousel(trendingAlbumsRow, ta);
+                writeHomeCacheShelf(moodKey, "ta", ta, true);
+              }
+            })(),
+            (async () => {
+              // English Songs & Pop Hits: Live Deezer Pop Chart (genre 132) + YouTube Music fallback (NEVER JioSaavn karaoke!)
+              let s4 = isAllMood
+                ? deduplicateTracks(await fetchDeezerChartTracks(132, 24), true)
+                : [];
+              if (isCancelled()) return;
+              if (s4.length < 8) {
+                s4 = await fetchDiverseShelf(preset.s4Queries, 18, false, isCancelled, true);
+              }
+              if (isCancelled()) return;
+              if (s4.length || !cached?.s4?.length) {
+                state.homeShelf4 = s4;
+                renderCarousel(shelf4Row, s4, { shelfType: "catalog" });
+                writeHomeCacheShelf(moodKey, "s4", s4, false);
+              }
+            })(),
+            (async () => {
+              // Global Hit Albums: Live Deezer Global Top Albums + New Releases (100% genuine official albums & tracklists!)
+              let ga = isAllMood
+                ? deduplicateAlbums([
+                    ...(await fetchDeezerChartAlbums(0, 12)),
+                    ...(await fetchDeezerNewReleases(0, 8))
+                  ], true).slice(0, 16)
+                : [];
+              if (isCancelled()) return;
+              if (ga.length < 6) {
+                ga = await fetchDiverseAlbums(preset.globalAlbumQueries, 14, isCancelled, true);
+              }
+              if (isCancelled()) return;
+              if (ga.length || !cached?.ga?.length) {
+                state.homeGlobalAlbums = ga;
+                renderAlbumCarousel(globalAlbumsRow, ga);
+                writeHomeCacheShelf(moodKey, "ga", ga, true);
+              }
+            })()
+          ];
+
+          // WAVE 3: Bollywood & Indian Hits + Top Bollywood Albums + Punjabi & Indie Trending
+          promiseAllSettled(wave2).then(() => {
+            if (isCancelled()) return;
+            (async () => {
+              let s3 = isAllMood
+                ? await fetchSaavnLivePlaylistSongs([`Top Hindi`, `Bollywood Hits`, `Best of Bollywood`], 20, isCancelled)
+                : [];
+              if (isCancelled()) return;
+              if (s3.length < 10) {
+                const moreS3 = await fetchDiverseShelf(preset.s3Queries, 20, true, isCancelled);
+                s3 = deduplicateTracks([...s3, ...moreS3], true).slice(0, 20);
+              }
               if (isCancelled()) return;
               if (s3.length || !cached?.s3?.length) {
                 state.homeShelf3 = s3;
-                renderCarousel(shelf3Row, s3);
+                renderCarousel(shelf3Row, s3, { shelfType: "catalog" });
                 writeHomeCacheShelf(moodKey, "s3", s3, false);
               }
-            }),
+            })();
             fetchDiverseAlbums(preset.bollywoodAlbumQueries, 16, isCancelled).then((ba) => {
               if (isCancelled()) return;
               if (ba.length || !cached?.ba?.length) {
@@ -4281,35 +5406,23 @@
                 renderAlbumCarousel(bollywoodAlbumsRow, ba);
                 writeHomeCacheShelf(moodKey, "ba", ba, true);
               }
-            })
-          ];
-
-          promiseAllSettled(wave2).then(() => {
-            if (isCancelled()) return;
-            fetchDiverseShelf(preset.punjabiQueries, 18, true, isCancelled).then((pi) => {
+            });
+            (async () => {
+              let pi = isAllMood
+                ? await fetchSaavnLivePlaylistSongs([`Punjabi Trending`, `Top Punjabi`, `Indie India`], 18, isCancelled)
+                : [];
+              if (isCancelled()) return;
+              if (pi.length < 10) {
+                const morePi = await fetchDiverseShelf(preset.punjabiQueries, 18, true, isCancelled);
+                pi = deduplicateTracks([...pi, ...morePi], true).slice(0, 18);
+              }
               if (isCancelled()) return;
               if (pi.length || !cached?.pi?.length) {
                 state.homePunjabiIndie = pi;
-                renderCarousel(punjabiIndieRow, pi);
+                renderCarousel(punjabiIndieRow, pi, { shelfType: "catalog" });
                 writeHomeCacheShelf(moodKey, "pi", pi, false);
               }
-            });
-            fetchDiverseShelf(preset.s4Queries, 18, true, isCancelled).then((s4) => {
-              if (isCancelled()) return;
-              if (s4.length || !cached?.s4?.length) {
-                state.homeShelf4 = s4;
-                renderCarousel(shelf4Row, s4);
-                writeHomeCacheShelf(moodKey, "s4", s4, false);
-              }
-            });
-            fetchDiverseAlbums(preset.globalAlbumQueries, 14, isCancelled).then((ga) => {
-              if (isCancelled()) return;
-              if (ga.length || !cached?.ga?.length) {
-                state.homeGlobalAlbums = ga;
-                renderAlbumCarousel(globalAlbumsRow, ga);
-                writeHomeCacheShelf(moodKey, "ga", ga, true);
-              }
-            });
+            })();
           });
         };
 
@@ -4437,7 +5550,7 @@
         container.appendChild(img);
       }
 
-      function buildTrackRow(track, sourceList, customClick) {
+      function buildTrackRow(track, sourceList, customClick, opts = {}) {
         const tk = trackKey(track);
         const active = currentTrack() && trackKey(currentTrack()) === tk;
         const row = document.createElement("div");
@@ -4446,7 +5559,7 @@
 
         const thumb = document.createElement("div");
         thumb.className = "thumb-48";
-        setImgInto(thumb, track.artwork, "♪", track.source === "ytmusic" ? track.id : "");
+        setImgInto(thumb, track.artwork, "♪", track.source === "ytmusic" ? track.id : (track.resolvedYtId || ""));
         const overlay = document.createElement("div");
         overlay.className = "thumb-overlay";
         overlay.textContent = (active && lastPlayBtnState === "playing") ? "❚❚" : "▶";
@@ -4462,7 +5575,7 @@
         sub.className = "row-sub";
         const tag = document.createElement("span");
         tag.className = `src-tag ${track.source}`;
-        tag.textContent = track.source === "ytmusic" ? "YT" : track.source;
+        tag.textContent = track.source === "ytmusic" ? "YT" : (track.source === "chart" ? "LIVE" : track.source);
         const txt = document.createElement("span");
         txt.style.overflow = "hidden";
         txt.style.textOverflow = "ellipsis";
@@ -4487,6 +5600,20 @@
         row.appendChild(thumb);
         row.appendChild(meta);
         row.appendChild(likeBtn);
+
+        if (typeof opts.onRemove === "function") {
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "row-remove";
+          rmBtn.textContent = "✕";
+          rmBtn.title = opts.removeTitle || "Remove";
+          rmBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            opts.onRemove(track);
+          });
+          row.appendChild(rmBtn);
+        }
+
         row.addEventListener("pointerdown", () => prefetchTrackAudio(track), { passive: true });
         row.addEventListener("click", () => (customClick ? customClick() : playFromList(track, sourceList)));
         return row;
@@ -4524,7 +5651,10 @@
         }
         quickPicksGrid.classList.remove("is-empty");
         state.homeQuickPicks.forEach((t) => {
-          quickPicksGrid.appendChild(buildTrackRow(t, state.homeQuickPicks));
+          quickPicksGrid.appendChild(buildTrackRow(t, state.homeQuickPicks, null, {
+            removeTitle: "Remove from Quick picks",
+            onRemove: (tr) => hideTrackFromShelves(tr, "Quick picks")
+          }));
         });
         quickPicksGrid.scrollLeft = prevScroll;
       }
@@ -4542,13 +5672,30 @@
 
           const art = document.createElement("div");
           art.className = "ytm-card-art";
-          setImgInto(art, t.artwork, "♪", t.source === "ytmusic" ? t.id : "");
+          setImgInto(art, t.artwork, "♪", t.source === "ytmusic" ? t.id : (t.resolvedYtId || ""));
           if (opts.showRank) {
             const rank = document.createElement("div");
             rank.className = "card-rank-badge";
             rank.textContent = `#${idx + 1}`;
             art.appendChild(rank);
           }
+
+          if (opts.shelfType) {
+            const rmBtn = document.createElement("button");
+            rmBtn.type = "button";
+            rmBtn.className = "card-remove-btn";
+            rmBtn.textContent = "✕";
+            rmBtn.title = opts.shelfType === "history"
+              ? "Remove from Listen again"
+              : (opts.shelfType === "recommended" ? "Not interested — remove" : "Hide from shelf");
+            rmBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (opts.shelfType === "history") removeFromHistory(t);
+              else hideTrackFromShelves(t, opts.shelfType === "recommended" ? "Recommendations" : "Home");
+            });
+            art.appendChild(rmBtn);
+          }
+
           const fab = document.createElement("div");
           fab.className = "card-play-fab";
           fab.textContent = "▶";
@@ -4643,6 +5790,17 @@
           badge.textContent = alb.year ? `ALBUM · ${alb.year}` : "ALBUM";
           art.appendChild(badge);
 
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "card-remove-btn";
+          rmBtn.textContent = "✕";
+          rmBtn.title = "Hide album";
+          rmBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            hideAlbumFromShelves(alb);
+          });
+          art.appendChild(rmBtn);
+
           const fab = document.createElement("div");
           fab.className = "card-play-fab";
           fab.textContent = "▶";
@@ -4671,7 +5829,8 @@
 
       function renderListenAgain() {
         const shelf = $("listenAgainShelf");
-        const pool = state.recent.length
+        const hasRecent = state.recent.length > 0;
+        const pool = hasRecent
           ? state.recent
           : (state.likes.length ? state.likes : state.homeQuickPicks.slice(0, 8));
         if (!pool.length) {
@@ -4679,7 +5838,12 @@
           return;
         }
         shelf.style.display = "block";
-        renderCarousel(listenAgainRow, pool.slice(0, 16));
+        if ($("listenAgainKicker")) {
+          $("listenAgainKicker").textContent = hasRecent ? "YOUR HISTORY · TAP ✕ TO REMOVE" : "JUMP BACK IN";
+        }
+        renderCarousel(listenAgainRow, pool.slice(0, 16), {
+          shelfType: hasRecent ? "history" : "catalog"
+        });
       }
 
       function renderSidebarPlaylists() {
@@ -4738,17 +5902,44 @@
         });
 
         let list = [];
+        let rowOpts = {};
         if (state.libTab === "likes") {
           libraryTitle.textContent = "Liked Music";
           list = state.likes;
+          rowOpts = {
+            removeTitle: "Remove from Liked Music",
+            onRemove: (tr) => {
+              const prevLikes = [...state.likes];
+              toggleLike(tr);
+              showToast(`Removed "${tr.title}" from Liked Music.`, true, () => {
+                state.likes = prevLikes;
+                saveJson(STORAGE_LIKES, state.likes);
+                renderPlayerUI();
+                renderSidebarPlaylists();
+                syncLikeButtonsForKey(trackKey(tr), true);
+                if (state.view === "library") renderLibrary();
+                showToast(`Restored "${tr.title}" to Liked Music.`, true);
+              });
+            }
+          };
         } else if (state.libTab === "recent") {
           libraryTitle.textContent = "Recently Played";
           list = state.recent;
+          rowOpts = {
+            removeTitle: "Remove from Play History",
+            onRemove: (tr) => removeFromHistory(tr)
+          };
         } else if (state.libTab.startsWith("pl:")) {
           const id = state.libTab.slice(3);
           const pl = state.playlists.find((p) => String(p.id) === id);
           libraryTitle.textContent = pl ? pl.name : "Playlist";
           list = pl ? pl.tracks : [];
+          if (pl) {
+            rowOpts = {
+              removeTitle: `Remove from ${pl.name}`,
+              onRemove: (tr) => removeTrackFromPlaylist(pl.id, tr)
+            };
+          }
         }
 
         libraryList.innerHTML = "";
@@ -4756,7 +5947,7 @@
           libraryList.innerHTML = `<div class="empty-box">No songs here yet. Tap ♡ on any track or play songs to build your Library.</div>`;
           return;
         }
-        list.forEach((t) => libraryList.appendChild(buildTrackRow(t, list)));
+        list.forEach((t) => libraryList.appendChild(buildTrackRow(t, list, null, rowOpts)));
       }
 
       function renderSearchView() {
@@ -5621,6 +6812,43 @@
         showToast(`Original version of "${cleanTitle}" is not on JioSaavn — staying on YouTube Music.`);
       }
 
+      function recordPlayStat(track) {
+        if (state.pauseHistory || !track || track.isLive) return;
+        ensurePlayStatsShape();
+        const now = Date.now();
+        const k = trackKey(track);
+        const curT = state.playStats.tracks[k] || { count: 0, lastAt: 0 };
+        curT.count = (Number(curT.count) || 0) + 1;
+        curT.lastAt = now;
+        state.playStats.tracks[k] = curT;
+
+        (track.artists || []).slice(0, 2).forEach((rawA) => {
+          const name = extractCleanArtistName(rawA);
+          if (!name) return;
+          const ak = name.toLowerCase();
+          const curA = state.playStats.artists[ak] || { name, count: 0, lastAt: 0 };
+          curA.name = name;
+          curA.count = (Number(curA.count) || 0) + 1;
+          curA.lastAt = now;
+          state.playStats.artists[ak] = curA;
+        });
+
+        // Cap stored artist/track stat maps to keep localStorage fast forever
+        const aKeys = Object.keys(state.playStats.artists);
+        if (aKeys.length > 80) {
+          aKeys.sort((a, b) => (state.playStats.artists[a]?.lastAt || 0) - (state.playStats.artists[b]?.lastAt || 0))
+            .slice(0, aKeys.length - 60)
+            .forEach((x) => delete state.playStats.artists[x]);
+        }
+        const tKeys = Object.keys(state.playStats.tracks);
+        if (tKeys.length > 150) {
+          tKeys.sort((a, b) => (state.playStats.tracks[a]?.lastAt || 0) - (state.playStats.tracks[b]?.lastAt || 0))
+            .slice(0, tKeys.length - 120)
+            .forEach((x) => delete state.playStats.tracks[x]);
+        }
+        saveJson(STORAGE_PLAY_STATS, state.playStats);
+      }
+
       function recordRecent(track) {
         if (state.pauseHistory || !track) return;
         const clean = sanitizeTrackForStorage(track);
@@ -5628,6 +6856,7 @@
         const k = trackKey(clean);
         state.recent = [clean, ...state.recent.filter((x) => trackKey(x) !== k)].slice(0, 24);
         saveJson(STORAGE_RECENT, state.recent);
+        recordPlayStat(clean);
         renderListenAgain();
       }
 
@@ -5702,7 +6931,7 @@
           : 1;
         // v1 APK's MusicXService called AudioManager.requestAudioFocus() when playing=true, stealing focus from WebView <audio>
         const safePlayingFlag = bridgeVer >= 2 ? isPlayingNow : false;
-        const artUrl = upgradeArtworkUrl(t.artwork, t.source === "ytmusic" ? t.id : "") || "";
+        const artUrl = upgradeArtworkUrl(t.artwork, t.source === "ytmusic" ? t.id : (t.resolvedYtId || "")) || "";
         const title = t.title || "Music X";
         const artist = (t.artists || []).join(", ");
         const sig = `${trackKey(t)}|${artUrl}|${safePlayingFlag}`;
@@ -5793,7 +7022,7 @@
           bridgeBtn.textContent = "▶ Stream Full 320k Free";
           bridgeBtn.addEventListener("click", () => matchAndPlayFullTrack(track));
           stageActions.appendChild(bridgeBtn);
-        } else if (track.source === "ytmusic" && state.playbackMode === "yt-embed" && !track.isPlaylist) {
+        } else if ((track.source === "ytmusic" || track.source === "chart") && state.playbackMode === "yt-embed" && !track.isPlaylist) {
           const bridgeBtn = document.createElement("button");
           bridgeBtn.type = "button";
           bridgeBtn.className = "white-play-btn";
@@ -6117,7 +7346,12 @@
         // Only show loading spinner if audio actually takes >180ms (zero flicker on instant skips, still catches stalled standby!)
         scheduleBufferingUI(token, hasPrebufferedStandby ? 260 : 180);
 
-        if (track.source === "ytmusic") {
+        if (track.source === "ytmusic" || track.source === "chart") {
+          let activeYtId = track.source === "ytmusic" ? track.id : (track.resolvedYtId || "");
+          if (track.source === "chart" && !activeYtId) {
+            activeYtId = (await resolveChartTrackToYt(track)) || "";
+            if (token !== state.playToken) return;
+          }
           if (track.isPlaylist) {
             isSilentAutoResuming = false;
             activeLoadStartSec = 0;
@@ -6162,8 +7396,8 @@
             }
 
             // 2. Inside Android APK: stream the EXACT YouTube video ID first via on-device NewPipeExtractor (100% accurate song, zero wrong matches!)
-            if (isNativeAndroid) {
-              const directAudio = await resolveYouTubeDirectAudio(track.id);
+            if (isNativeAndroid && activeYtId) {
+              const directAudio = await resolveYouTubeDirectAudio(activeYtId);
               if (token !== state.playToken) return;
               if (directAudio && !failedUrls.has(directAudio)) {
                 const ok = await tryDirectAudioUrl(directAudio, track, token, 15000, resumeSec);
@@ -6173,7 +7407,7 @@
                   track.resolvedDirectUrl = directAudio;
                   track.resolvedFromSaavn = false;
                   track.downloadUrl = CUSTOM_AUDIO_API
-                    ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=m4a`
+                    ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(activeYtId)}?fmt=m4a`
                     : directAudio;
                   npOutputText.textContent = "YouTube Direct Audio";
                   updateMediaSession(track);
@@ -6182,8 +7416,8 @@
                   return;
                 }
                 failedUrls.add(directAudio);
-                ytStreamCache.delete(track.id);
-                prefetchedYtIds.delete(track.id);
+                ytStreamCache.delete(activeYtId);
+                prefetchedYtIds.delete(activeYtId);
               }
             }
 
@@ -6215,9 +7449,9 @@
               }
             }
 
-            // 4. On Web/iPhone: for YouTube-only tracks (Coke Studio, rare remixes, etc.), try Render / Piped / Invidious audio-only stream
-            if (!isNativeAndroid) {
-              const directAudio = await resolveYouTubeDirectAudio(track.id);
+            // 4. On Web/iPhone: for YouTube-only & Global chart tracks, try Render / Piped / Invidious audio-only stream
+            if (!isNativeAndroid && activeYtId) {
+              const directAudio = await resolveYouTubeDirectAudio(activeYtId);
               if (token !== state.playToken) return;
               if (directAudio && !failedUrls.has(directAudio)) {
                 const ok = await tryDirectAudioUrl(directAudio, track, token, 8500, resumeSec);
@@ -6227,7 +7461,7 @@
                   track.resolvedDirectUrl = directAudio;
                   track.resolvedFromSaavn = false;
                   track.downloadUrl = CUSTOM_AUDIO_API
-                    ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=m4a`
+                    ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(activeYtId)}?fmt=m4a`
                     : directAudio;
                   npOutputText.textContent = "YouTube Direct Audio";
                   updateMediaSession(track);
@@ -6236,12 +7470,21 @@
                   return;
                 }
                 failedUrls.add(directAudio);
-                ytStreamCache.delete(track.id);
+                ytStreamCache.delete(activeYtId);
               }
             }
           }
 
           // 4. Final fallback: persistent reused YouTube player
+          if (!activeYtId) {
+            stopAllPlayback(true);
+            isLoadingTrack = false;
+            isSilentAutoResuming = false;
+            activeLoadStartSec = 0;
+            if (!silentAutoplay) showToast(`Could not find playable stream for "${track.title}".`);
+            setPlayIcon(false);
+            return;
+          }
           npOutputText.textContent = "YouTube Player";
           if (silentAutoplay) {
             isLoadingTrack = false;
@@ -6254,7 +7497,8 @@
             loadLyricsAndRelated(track, token);
             return;
           }
-          await mountYouTubeEmbed(track, token, resumeSec);
+          const embedTarget = track.source === "chart" ? { ...track, id: activeYtId } : track;
+          await mountYouTubeEmbed(embedTarget, token, resumeSec);
           if (token !== state.playToken) return;
           updateMediaSession(track);
           loadLyricsAndRelated(track, token);
@@ -6334,14 +7578,21 @@
               if (state.lyrics.length) updateProgressUI(curSec, durSec);
             });
 
-          const seedArtist = (track.artists && track.artists[0]) || track.title;
-          fetchShelfTracks(seedArtist, 10)
-            .then((rel) => {
-              if (token !== state.playToken) return;
-              state.relatedTracks = rel.filter((x) => trackKey(x) !== trackKey(track));
-              if (state.drawerTab === "related") renderDrawerBody();
-            })
-            .catch(() => {});
+          (async () => {
+            let rel = [];
+            if (track.source === "saavn" && track.id) {
+              rel = await fetchSaavnSongSuggestions(track.id, 14);
+            }
+            if (token !== state.playToken) return;
+            if (rel.length < 6) {
+              const seedArtist = (track.artists && track.artists[0]) || track.title;
+              const extra = await fetchShelfTracks(seedArtist, 12, false, track.source === "chart");
+              rel = deduplicateTracks([...rel, ...extra], true);
+            }
+            if (token !== state.playToken) return;
+            state.relatedTracks = rel.filter((x) => trackKey(x) !== trackKey(track));
+            if (state.drawerTab === "related") renderDrawerBody();
+          })().catch(() => {});
         }
       }
 
@@ -6583,9 +7834,9 @@
           return;
         }
         barTitle.textContent = t.title;
-        barArtist.textContent = `${t.artists.join(", ")} · ${t.source === "ytmusic" ? "YouTube Music" : t.source.toUpperCase()}`;
-        setImgInto(barArt, t.artwork, "♪", t.source === "ytmusic" ? t.id : "", true);
-        setImgInto(stageArtBox, t.artwork, "♪", t.source === "ytmusic" ? t.id : "", true);
+        barArtist.textContent = `${t.artists.join(", ")} · ${t.source === "ytmusic" ? "YouTube Music" : (t.source === "chart" ? "Live Chart" : t.source.toUpperCase())}`;
+        setImgInto(barArt, t.artwork, "♪", t.source === "ytmusic" ? t.id : (t.resolvedYtId || ""), true);
+        setImgInto(stageArtBox, t.artwork, "♪", t.source === "ytmusic" ? t.id : (t.resolvedYtId || ""), true);
         stageTitle.textContent = t.title;
         stageArtist.textContent = t.artists.join(", ");
         const liked = isLiked(t);
@@ -6606,7 +7857,10 @@
             return;
           }
           state.queue.forEach((t, i) => {
-            const row = buildTrackRow(t, state.queue, () => playAtIndex(i));
+            const row = buildTrackRow(t, state.queue, () => playAtIndex(i), {
+              removeTitle: "Remove from Up Next",
+              onRemove: () => removeTrackFromQueue(i)
+            });
             drawerBody.appendChild(row);
           });
           return;
@@ -6984,11 +8238,14 @@
           if (!isCurrentDeckToken() || isLoadingTrack || isAttemptingDirectAudio) return;
           const t = currentTrack();
           const errTok = state.playToken;
-          if (t && t.source === "ytmusic") {
+          if (t && (t.source === "ytmusic" || t.source === "chart")) {
+            const errYtId = t.source === "ytmusic" ? t.id : (t.resolvedYtId || "");
             const resumeAtErr = Number.isFinite(deck.currentTime) && deck.currentTime > 1 ? deck.currentTime : 0;
             const wasSaavn = Boolean(t.resolvedFromSaavn);
-            ytStreamCache.delete(t.id);
-            prefetchedYtIds.delete(t.id);
+            if (errYtId) {
+              ytStreamCache.delete(errYtId);
+              prefetchedYtIds.delete(errYtId);
+            }
             t.resolvedDirectUrl = null;
             t.resolvedFromSaavn = false;
             if (deck._midErrRecoveredToken !== errTok) {
@@ -6997,12 +8254,12 @@
               setBufferingUI();
               (async () => {
                 // On Android: retry a fresh cache-busted local stream first (handles Wi-Fi <-> 4G/5G IP switch cleanly for YouTube-only tracks!)
-                if (window.MusicXAndroid && CUSTOM_AUDIO_API) {
-                  const localFresh = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(t.id)}?fmt=opus&r=${Date.now()}`;
+                if (window.MusicXAndroid && CUSTOM_AUDIO_API && errYtId) {
+                  const localFresh = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(errYtId)}?fmt=opus&r=${Date.now()}`;
                   const ok = await tryDirectAudioUrl(localFresh, t, errTok, 15000, resumeAtErr);
                   if (errTok !== state.playToken) return;
                   if (ok) {
-                    t.resolvedDirectUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(t.id)}?fmt=opus`;
+                    t.resolvedDirectUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(errYtId)}?fmt=opus`;
                     t.resolvedFromSaavn = false;
                     npOutputText.textContent = "YouTube Direct Audio";
                     updateMediaSession(t);
@@ -7028,17 +8285,20 @@
                 }
                 if (errTok === state.playToken) {
                   isLoadingTrack = false;
-                  mountYouTubeEmbed(t, errTok, resumeAtErr);
+                  if (errYtId) mountYouTubeEmbed(t.source === "chart" ? { ...t, id: errYtId } : t, errTok, resumeAtErr);
+                  else setPlayIcon(false);
                 }
               })().catch(() => {
                 if (errTok === state.playToken) {
                   isLoadingTrack = false;
-                  mountYouTubeEmbed(t, errTok, resumeAtErr);
+                  if (errYtId) mountYouTubeEmbed(t.source === "chart" ? { ...t, id: errYtId } : t, errTok, resumeAtErr);
+                  else setPlayIcon(false);
                 }
               });
               return;
             }
-            mountYouTubeEmbed(t, errTok, resumeAtErr);
+            if (errYtId) mountYouTubeEmbed(t.source === "chart" ? { ...t, id: errYtId } : t, errTok, resumeAtErr);
+            else setPlayIcon(false);
             return;
           }
           if (t) showToast(`Stream error on "${t.title}". Try another track.`);
@@ -7277,11 +8537,57 @@
         });
       });
 
+      toastUndoBtn.addEventListener("click", () => {
+        const fn = toastUndoCallback;
+        hideToast();
+        if (typeof fn === "function") fn();
+      });
+
+      $("qpRefreshBtn").addEventListener("click", async () => {
+        const preset = MOOD_PRESETS[state.activeMood] || MOOD_PRESETS.default;
+        const myGen = state.homeLoadGen;
+        showToast("Refreshing Quick picks for you…", true);
+        const qp = await fetchPersonalizedQuickPicks(preset, () => myGen !== state.homeLoadGen, true);
+        if (myGen !== state.homeLoadGen) return;
+        if (qp.length) {
+          state.homeQuickPicks = qp;
+          renderQuickPicks();
+          writeHomeCacheShelf(state.activeMood, "qp", qp, false);
+          hideToast();
+        }
+      });
+
+      $("recRefreshBtn").addEventListener("click", async () => {
+        const myGen = state.homeLoadGen;
+        showToast("Finding fresh recommendations…", true);
+        const recRes = await fetchRecommendedShelf(() => myGen !== state.homeLoadGen, true);
+        if (myGen !== state.homeLoadGen) return;
+        if (recRes.tracks.length) {
+          state.homeRecommended = recRes.tracks;
+          if (recRes.seedLabel) $("recTitle").textContent = recRes.seedLabel;
+          renderRecommendedShelf();
+          writeHomeCacheShelf(state.activeMood, "rec", recRes.tracks, false, { recLabel: recRes.seedLabel });
+          hideToast();
+        } else {
+          showToast("Play a few songs first to unlock more recommendations.", true);
+        }
+      });
+
+      $("recPlayAll").addEventListener("click", () => {
+        if (state.homeRecommended.length) playFromList(state.homeRecommended[0], state.homeRecommended);
+      });
+
       $("qpPlayAll").addEventListener("click", () => {
         if (state.homeQuickPicks.length) playFromList(state.homeQuickPicks[0], state.homeQuickPicks);
       });
       $("trendingSongsPlayAll").addEventListener("click", () => {
         if (state.homeTrendingSongs.length) playFromList(state.homeTrendingSongs[0], state.homeTrendingSongs);
+      });
+      $("newReleasesPlayAll").addEventListener("click", () => {
+        if (state.homeNewReleases.length) playFromList(state.homeNewReleases[0], state.homeNewReleases);
+      });
+      $("globalTrendingPlayAll").addEventListener("click", () => {
+        if (state.homeGlobalTrending.length) playFromList(state.homeGlobalTrending[0], state.homeGlobalTrending);
       });
       $("shelf3PlayAll").addEventListener("click", () => {
         if (state.homeShelf3.length) playFromList(state.homeShelf3[0], state.homeShelf3);
@@ -7537,8 +8843,9 @@
           showToast("Live radio streams can't be downloaded.", true);
           return;
         }
-        const ytM4aFallback = (track.source === "ytmusic" && !track.isPlaylist && CUSTOM_AUDIO_API)
-          ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(track.id)}?fmt=m4a`
+        const dlYtId = track.source === "ytmusic" ? track.id : (track.resolvedYtId || "");
+        const ytM4aFallback = (dlYtId && !track.isPlaylist && CUSTOM_AUDIO_API)
+          ? `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(dlYtId)}?fmt=m4a`
           : null;
         const url = track.downloadUrl || ytM4aFallback || track.resolvedDirectUrl || track.streamUrl;
         if (!url) {
@@ -7562,8 +8869,9 @@
       $("npShareBtn").addEventListener("click", async () => {
         const track = currentTrack();
         if (!track) return;
-        const shareUrl = track.source === "ytmusic"
-          ? `https://music.youtube.com/watch?v=${track.id}`
+        const shareYtId = track.source === "ytmusic" ? track.id : (track.resolvedYtId || "");
+        const shareUrl = shareYtId
+          ? `https://music.youtube.com/watch?v=${shareYtId}`
           : (track.spotifyUrl || window.location.href);
         const text = `Listening to ${track.title} by ${track.artists.join(", ")} on Music X`;
         try {
@@ -7999,6 +9307,7 @@
           $("sleepTimerSelect").value = "0";
         }
         updateSleepTimerLabel();
+        updateRestoreHiddenLabel();
         const updSec = $("appUpdateSection");
         if (updSec) {
           if (window.MusicXAndroid && typeof window.MusicXAndroid.checkForUpdates === "function") {
@@ -8035,7 +9344,10 @@
         [
           state.queue,
           state.homeQuickPicks,
+          state.homeRecommended,
           state.homeTrendingSongs,
+          state.homeNewReleases,
+          state.homeGlobalTrending,
           state.homeShelf3,
           state.homePunjabiIndie,
           state.homeShelf4,
@@ -8172,10 +9484,24 @@
 
       $("clearPlayHistBtn").addEventListener("click", () => {
         state.recent = [];
+        state.homeRecommended = [];
+        state.playStats = { artists: {}, tracks: {} };
         saveJson(STORAGE_RECENT, []);
+        saveJson(STORAGE_PLAY_STATS, state.playStats);
+        try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
         renderListenAgain();
+        renderRecommendedShelf();
         if (state.view === "library") renderLibrary();
         showToast("Play history cleared.", true);
+      });
+
+      $("restoreHiddenBtn").addEventListener("click", () => {
+        state.hidden = { tracks: [], albums: [] };
+        saveJson(STORAGE_HIDDEN, state.hidden);
+        try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
+        updateRestoreHiddenLabel();
+        if (state.view === "home") loadHomeMood(state.activeMood);
+        showToast("All hidden songs & albums restored.", true);
       });
 
       $("checkUpdateBtn").addEventListener("click", () => {
@@ -8232,7 +9558,9 @@
           exportedAt: new Date().toISOString(),
           likes: state.likes,
           recent: state.recent,
-          playlists: state.playlists
+          playlists: state.playlists,
+          hidden: state.hidden,
+          playStats: state.playStats
         };
         const jsonStr = JSON.stringify(payload, null, 2);
         if (window.MusicXAndroid && typeof window.MusicXAndroid.saveBackupFile === "function") {
@@ -8305,6 +9633,54 @@
               }
             }
             saveJson(STORAGE_PLAYLISTS, state.playlists);
+          }
+          if (parsed.hidden && typeof parsed.hidden === "object") {
+            ensureHiddenShape();
+            if (Array.isArray(parsed.hidden.tracks)) {
+              state.hidden.tracks = [...new Set([...state.hidden.tracks, ...parsed.hidden.tracks])].slice(0, 400);
+            }
+            if (Array.isArray(parsed.hidden.albums)) {
+              state.hidden.albums = [...new Set([...state.hidden.albums, ...parsed.hidden.albums])].slice(0, 200);
+            }
+            saveJson(STORAGE_HIDDEN, state.hidden);
+            updateRestoreHiddenLabel();
+          }
+          if (parsed.playStats && typeof parsed.playStats === "object") {
+            ensurePlayStatsShape();
+            if (parsed.playStats.artists && typeof parsed.playStats.artists === "object") {
+              for (const [ak, v] of Object.entries(parsed.playStats.artists)) {
+                if (!v || !v.name) continue;
+                const cur = state.playStats.artists[ak] || { name: v.name, count: 0, lastAt: 0 };
+                cur.count = Math.max(cur.count || 0, Number(v.count) || 0);
+                cur.lastAt = Math.max(cur.lastAt || 0, Number(v.lastAt) || 0);
+                state.playStats.artists[ak] = cur;
+              }
+            }
+            if (parsed.playStats.tracks && typeof parsed.playStats.tracks === "object") {
+              for (const [tk, v] of Object.entries(parsed.playStats.tracks)) {
+                if (!v || typeof v !== "object") continue;
+                const cur = state.playStats.tracks[tk] || { count: 0, lastAt: 0 };
+                cur.count = Math.max(cur.count || 0, Number(v.count) || 0);
+                cur.lastAt = Math.max(cur.lastAt || 0, Number(v.lastAt) || 0);
+                state.playStats.tracks[tk] = cur;
+              }
+            }
+            saveJson(STORAGE_PLAY_STATS, state.playStats);
+          }
+          try { localStorage.removeItem(STORAGE_HOME_CACHE); } catch {}
+          if (state.view === "home") {
+            state.homeQuickPicks = state.homeQuickPicks.filter((t) => !isTrackHidden(t));
+            state.homeRecommended = state.homeRecommended.filter((t) => !isTrackHidden(t));
+            state.homeTrendingSongs = state.homeTrendingSongs.filter((t) => !isTrackHidden(t));
+            state.homeNewReleases = state.homeNewReleases.filter((t) => !isTrackHidden(t));
+            state.homeGlobalTrending = state.homeGlobalTrending.filter((t) => !isTrackHidden(t));
+            state.homeShelf3 = state.homeShelf3.filter((t) => !isTrackHidden(t));
+            state.homePunjabiIndie = state.homePunjabiIndie.filter((t) => !isTrackHidden(t));
+            state.homeShelf4 = state.homeShelf4.filter((t) => !isTrackHidden(t));
+            state.homeTrendingAlbums = state.homeTrendingAlbums.filter((a) => !isAlbumHidden(a));
+            state.homeBollywoodAlbums = state.homeBollywoodAlbums.filter((a) => !isAlbumHidden(a));
+            state.homeGlobalAlbums = state.homeGlobalAlbums.filter((a) => !isAlbumHidden(a));
+            rerenderAllHomeShelves();
           }
           renderPlayerUI();
           renderSidebarPlaylists();
@@ -8521,8 +9897,8 @@
         pendingResumeAutoPlay &&
         currentTrack() &&
         (
-          (currentTrack().source !== "ytmusic" && currentTrack().streamUrl) ||
-          (currentTrack().source === "ytmusic" && window.MusicXAndroid && CUSTOM_AUDIO_API)
+          (currentTrack().source !== "ytmusic" && currentTrack().source !== "chart" && currentTrack().streamUrl) ||
+          ((currentTrack().source === "ytmusic" || currentTrack().source === "chart") && window.MusicXAndroid && CUSTOM_AUDIO_API)
         )
       );
       if (canFastAutoResume) {
