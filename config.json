@@ -24,5 +24,51 @@
     "https://invidious.nerdvpn.de",
     "https://invidious.tiekoetter.com",
     "https://yt.chocolatemoo53.com"
+  ],
+  "disableNewPipe": false,
+  "innertubeClients": [
+    {
+      "label": "VISIONOS",
+      "clientName": "VISIONOS",
+      "clientVersion": "1.02",
+      "clientNameId": "101",
+      "endpoint": "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+      "deviceMake": "Apple",
+      "deviceModel": "RealityDevice17,1",
+      "osName": "visionOS",
+      "osVersion": "26.5.23O471",
+      "sendOrigin": true,
+      "appendCpn": true
+    },
+    {
+      "label": "IOS",
+      "clientName": "IOS",
+      "clientVersion": "21.03.2",
+      "clientNameId": "5",
+      "endpoint": "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+      "userAgent": "com.google.ios.youtube/21.03.2 (iPhone16,2; U; CPU iOS 18_7_2 like Mac OS X;)",
+      "deviceMake": "Apple",
+      "deviceModel": "iPhone16,2",
+      "osName": "iPhone",
+      "osVersion": "18.7.2.22H124",
+      "sendOrigin": false,
+      "appendCpn": true
+    },
+    {
+      "label": "ANDROID_VR",
+      "clientName": "ANDROID_VR",
+      "clientVersion": "1.62.27",
+      "clientNameId": "28",
+      "endpoint": "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+      "userAgent": "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+      "deviceMake": "Oculus",
+      "deviceModel": "Quest 3",
+      "osName": "Android",
+      "osVersion": "12L",
+      "androidSdkVersion": 32,
+      "sendOrigin": false,
+      "appendCpn": false
+    }
   ]
 }

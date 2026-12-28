@@ -5371,7 +5371,8 @@
                     }
                     clearStageEmbed(true);
                     state.playbackMode = "audio";
-                    tryDirectAudioUrl(matches[0].streamUrl, curT, errTok, 8500, 0).then((ok) => {
+                    const errStart = activeLoadStartSec > 0 ? activeLoadStartSec : 0;
+                    tryDirectAudioUrl(matches[0].streamUrl, curT, errTok, 8500, errStart).then((ok) => {
                       if (errTok !== state.playToken) return;
                       if (ok) {
                         curT.resolvedDirectUrl = matches[0].streamUrl;
@@ -5517,7 +5518,7 @@
           .split(/[^a-z0-9]+/)
           .filter((w) => w.length >= 3 && !artistStop.has(w));
 
-        const scorePool = (pool) => {
+        const scorePool = (pool, allowRelaxed) => {
           const scored = [];
           for (const c of pool) {
             if (!c || !c.streamUrl) continue;
@@ -5559,7 +5560,7 @@
                 if (primaryCandTokens.has(tok)) primaryArtistHits++;
                 if (allCandTokens.has(tok)) allArtistHits++;
               }
-              if (allArtistHits === 0 && !(relaxedArtist && exactTitle && wantTokens.length >= 2)) continue;
+              if (allArtistHits === 0 && !(allowRelaxed && exactTitle && wantTokens.length >= 2)) continue;
             }
 
             // Duration sanity check: allow up to 35-45s difference (official YT videos often have cinematic intros/outros)
@@ -5580,10 +5581,14 @@
           return scored.map((x) => x.track);
         };
 
-        let matches = scorePool(candidates);
+        let matches = scorePool(candidates, false);
+        let titleOnlyCandidates = [];
         if (!matches.length && primaryArtist && cleanTitle) {
-          const titleOnlyCandidates = await searchSaavn(cleanTitle, 10, highPriority);
-          matches = scorePool(titleOnlyCandidates);
+          titleOnlyCandidates = await searchSaavn(cleanTitle, 10, highPriority);
+          matches = scorePool(titleOnlyCandidates, false);
+        }
+        if (!matches.length && relaxedArtist) {
+          matches = scorePool([...candidates, ...titleOnlyCandidates], true);
         }
         return matches;
       }
@@ -6139,7 +6144,7 @@
             }
             if (track.resolvedDirectUrl) {
               const cachedUrl = track.resolvedDirectUrl;
-              const ok = await tryDirectAudioUrl(cachedUrl, track, token, isNativeAndroid ? 11000 : 8500, resumeSec);
+              const ok = await tryDirectAudioUrl(cachedUrl, track, token, isNativeAndroid ? 15000 : 8500, resumeSec);
               if (handleAutoplayBlocked()) return;
               if (token !== state.playToken) return;
               if (ok) {
@@ -6161,7 +6166,7 @@
               const directAudio = await resolveYouTubeDirectAudio(track.id);
               if (token !== state.playToken) return;
               if (directAudio && !failedUrls.has(directAudio)) {
-                const ok = await tryDirectAudioUrl(directAudio, track, token, 11000, resumeSec);
+                const ok = await tryDirectAudioUrl(directAudio, track, token, 15000, resumeSec);
                 if (handleAutoplayBlocked()) return;
                 if (token !== state.playToken) return;
                 if (ok) {
@@ -6183,12 +6188,8 @@
             }
 
             // 3. Strictly verified JioSaavn 320k match (primary fast path on iPhone/Web; backup on Android if a YT video is restricted)
-            let cleanSaavn = await findCleanSaavnMatch(track, true, false);
+            const cleanSaavn = await findCleanSaavnMatch(track, true, isNativeAndroid);
             if (token !== state.playToken) return;
-            if (!cleanSaavn.length && isNativeAndroid) {
-              cleanSaavn = await findCleanSaavnMatch(track, true, true);
-              if (token !== state.playToken) return;
-            }
             if (cleanSaavn.length) {
               const saavnUrl = cleanSaavn[0].streamUrl;
               if (saavnUrl && !failedUrls.has(saavnUrl)) {
@@ -6287,7 +6288,7 @@
               const ytAudio = await resolveYouTubeDirectAudio(ytFallback[0].id);
               if (token !== state.playToken) return;
               if (ytAudio) {
-                ok = await tryDirectAudioUrl(ytAudio, track, token, (window.MusicXAndroid && CUSTOM_AUDIO_API) ? 11000 : 8500, resumeSec);
+                ok = await tryDirectAudioUrl(ytAudio, track, token, (window.MusicXAndroid && CUSTOM_AUDIO_API) ? 15000 : 8500, resumeSec);
                 if (handleAutoplayBlocked()) return;
                 if (token !== state.playToken) return;
               }
@@ -6472,6 +6473,7 @@
           playAtIndex(state.currentIndex + 1, "next");
         } else {
           userExplicitlyPaused = true;
+          stopAllPlayback(true);
           if (state.playbackMode === "audio" && audio.src && audio.src !== SILENT_WAV && audio.readyState >= 1) {
             try { audio.currentTime = 0; } catch {}
           }
@@ -6978,15 +6980,65 @@
             }
             return;
           }
-          // Ignore errors while playAtIndex() is already trying candidates — prevents double mountYouTubeEmbed!
+          // Ignore errors while playAtIndex() is already trying candidates — prevents double recovery!
           if (!isCurrentDeckToken() || isLoadingTrack || isAttemptingDirectAudio) return;
           const t = currentTrack();
+          const errTok = state.playToken;
           if (t && t.source === "ytmusic") {
             const resumeAtErr = Number.isFinite(deck.currentTime) && deck.currentTime > 1 ? deck.currentTime : 0;
+            const wasSaavn = Boolean(t.resolvedFromSaavn);
             ytStreamCache.delete(t.id);
             prefetchedYtIds.delete(t.id);
             t.resolvedDirectUrl = null;
-            mountYouTubeEmbed(t, state.playToken, resumeAtErr);
+            t.resolvedFromSaavn = false;
+            if (deck._midErrRecoveredToken !== errTok) {
+              deck._midErrRecoveredToken = errTok;
+              isLoadingTrack = true;
+              setBufferingUI();
+              (async () => {
+                // On Android: retry a fresh cache-busted local stream first (handles Wi-Fi <-> 4G/5G IP switch cleanly for YouTube-only tracks!)
+                if (window.MusicXAndroid && CUSTOM_AUDIO_API) {
+                  const localFresh = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(t.id)}?fmt=opus&r=${Date.now()}`;
+                  const ok = await tryDirectAudioUrl(localFresh, t, errTok, 15000, resumeAtErr);
+                  if (errTok !== state.playToken) return;
+                  if (ok) {
+                    t.resolvedDirectUrl = `${CUSTOM_AUDIO_API}/stream/${encodeURIComponent(t.id)}?fmt=opus`;
+                    t.resolvedFromSaavn = false;
+                    npOutputText.textContent = "YouTube Direct Audio";
+                    updateMediaSession(t);
+                    return;
+                  }
+                }
+                // Next try recovering cleanly on JioSaavn 320k studio audio (avoids YouTube bot-check embed!)
+                if (!wasSaavn) {
+                  const matches = await findCleanSaavnMatch(t, true, Boolean(window.MusicXAndroid));
+                  if (errTok !== state.playToken) return;
+                  if (matches.length && matches[0].streamUrl) {
+                    const ok = await tryDirectAudioUrl(matches[0].streamUrl, t, errTok, 8500, resumeAtErr);
+                    if (errTok !== state.playToken) return;
+                    if (ok) {
+                      t.resolvedDirectUrl = matches[0].streamUrl;
+                      t.resolvedFromSaavn = true;
+                      t.downloadUrl = matches[0].downloadUrl || matches[0].streamUrl;
+                      npOutputText.textContent = `${state.streamQuality.replace("kbps", "k")} Audio · Recovered`;
+                      updateMediaSession(t);
+                      return;
+                    }
+                  }
+                }
+                if (errTok === state.playToken) {
+                  isLoadingTrack = false;
+                  mountYouTubeEmbed(t, errTok, resumeAtErr);
+                }
+              })().catch(() => {
+                if (errTok === state.playToken) {
+                  isLoadingTrack = false;
+                  mountYouTubeEmbed(t, errTok, resumeAtErr);
+                }
+              });
+              return;
+            }
+            mountYouTubeEmbed(t, errTok, resumeAtErr);
             return;
           }
           if (t) showToast(`Stream error on "${t.title}". Try another track.`);
@@ -8292,7 +8344,27 @@
           const incoming = cfg.invidiousMirrors.map((u) => String(u || "").trim().replace(/\/$/, "")).filter(Boolean);
           DEFAULT_INVIDIOUS_INSTANCES = [...new Set([...incoming, ...DEFAULT_INVIDIOUS_INSTANCES])];
         }
+        if (
+          window.MusicXAndroid &&
+          typeof window.MusicXAndroid.updateExtractorConfig === "function" &&
+          (Array.isArray(cfg.innertubeClients) || typeof cfg.disableNewPipe === "boolean")
+        ) {
+          try {
+            window.MusicXAndroid.updateExtractorConfig(JSON.stringify({
+              disableNewPipe: Boolean(cfg.disableNewPipe),
+              innertubeClients: Array.isArray(cfg.innertubeClients) ? cfg.innertubeClients : []
+            }));
+          } catch {}
+        }
       }
+
+      window.addEventListener("online", () => {
+        saavnMirrorDownUntil.clear();
+        remoteApiDownUntil = 0;
+        if (state.view === "home" && !state.homeQuickPicks.length) {
+          loadHomeMood(state.activeMood);
+        }
+      });
 
       // Apply last known config.json synchronously on boot so private mirrors work instantly even offline/slow 3G
       const cachedExtCfg = loadJson(STORAGE_CONFIG_CACHE, null);
@@ -8419,8 +8491,9 @@
       };
 
       window.__musicXSaveState = () => saveResumeState(true);
-      window.__musicXForceSyncNotif = () => {
+      window.__musicXForceSyncNotif = (onlyIfPlaying = false) => {
         if (!currentTrack()) return;
+        if (onlyIfPlaying && !isPlaybackCurrentlyActive()) return;
         lastAndroidNotifSig = "";
         lastAndroidProgDurMs = -1;
         lastAndroidProgPlaying = null;
